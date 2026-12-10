@@ -2,8 +2,8 @@
   "schema_version": 1,
   "target_release": "595.99.02",
   "target_abi": "Linux amd64 System V C ABI",
-  "scope": "Selected userspace routines and scoped RM-backed NVML identity/memory/temperature/performance subsystem",
-  "native_export_count": 37,
+  "scope": "Selected userspace routines and scoped RM-backed NVML identity, memory and telemetry",
+  "native_export_count": 39,
   "extra_project_specific_exports": [
     "nvrsNvencDecodeApiVersion"
   ],
@@ -447,9 +447,34 @@
       "coverage": "Ordinary physical-GPU performance state; exact mask table, live queries, simulated raw errors and virtual-time retries; platform-specific P0 adjustment and alternate backends unimplemented",
       "evidence": "evidence/performance/",
       "retry_source": "src/rm_retry.rs"
+    },
+    {
+      "name": "nvmlDeviceGetClockInfo",
+      "source": "src/nvml_clock.rs",
+      "body_source": "src/rm_backend.rs",
+      "original_path": "/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.595.99.02",
+      "original_sha256": "770e9de75c14b07cce9718b214700b10e6d6866f7383101d6fe530352543b1de",
+      "original_build_id": "905d309fa6cea50f6607203c9843f5cea72efa77",
+      "original_elf_virtual_address": "0x75e00",
+      "original_symbol_size": 463,
+      "coverage": "Ordinary physical-GPU clock discovery, cached domains and frequency scaling; live and synthetic comparisons; alternate backends unverified",
+      "evidence": "evidence/clock/",
+      "validation": "evidence/clock/validation.json"
+    },
+    {
+      "name": "nvmlDeviceGetUtilizationRates",
+      "source": "src/nvml_utilization.rs",
+      "body_source": "src/rm_backend.rs",
+      "original_path": "/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.595.99.02",
+      "original_sha256": "770e9de75c14b07cce9718b214700b10e6d6866f7383101d6fe530352543b1de",
+      "original_build_id": "905d309fa6cea50f6607203c9843f5cea72efa77",
+      "original_elf_virtual_address": "0x7d4a0",
+      "original_symbol_size": 474,
+      "coverage": "Ordinary physical-GPU utilization via cached graphics/memory domains; status and partial-output behavior; alternate backends unverified",
+      "evidence": "evidence/utilization/"
     }
   ],
-  "library_sha256": "01a50222c9e8d83f5e9c9535c7b7e92f83f14adad03a9b48b1c706f20ba47848",
+  "library_sha256": "1b441c290fe51509abbd83916ff579e1843195360dc7134cd42420acbe14e39e",
   "validation": "validation/performance-backed/summary.json",
   "remaining": [
     "Remaining NVML telemetry and controls; full initialization/attachment/failure behavior",

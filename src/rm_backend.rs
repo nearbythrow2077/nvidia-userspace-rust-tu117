@@ -69,6 +69,7 @@ pub(crate) struct RmClient {
     devices: BTreeMap<u32, Device>,
     next_object: u32,
     thermal_targets: BTreeMap<u32, Result<u32, i32>>,
+    clock_domains: BTreeMap<u32, crate::nvml_clock::ClockCache>,
 }
 unsafe extern "C" {
     fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
@@ -98,8 +99,13 @@ fn invoke<T>(file: &File, number: u32, value: &mut T) -> Result<(), i32> {
             return Ok(());
         }
         let error = io::Error::last_os_error();
-        if error.kind() != io::ErrorKind::Interrupted {
-            return Err(os_status(error));
+        if error.kind() != io::ErrorKind::Interrupted
+            && !(number == 42 && error.raw_os_error() == Some(11))
+        {
+            // Ordinary RM controls: original0x13c100 retries EINTR/EAGAIN;
+            // 0x13d7e0 converts other syscall failures to raw89 (NVML17).
+            // Alloc/free/open paths retain their separately scoped mapping.
+            return Err(if number == 42 { 17 } else { os_status(error) });
         }
     }
 }
@@ -126,6 +132,7 @@ impl RmClient {
             devices: BTreeMap::new(),
             next_object: 0x1000,
             thermal_targets: BTreeMap::new(),
+            clock_domains: BTreeMap::new(),
         })
     }
     fn control<T>(&self, object: u32, command: u32, params: &mut T) -> Result<(), i32> {
@@ -269,6 +276,47 @@ impl RmClient {
             |op, arg| self.thermal_query(object, op, arg),
             || std::thread::sleep(std::time::Duration::from_millis(10)),
         )
+    }
+    fn clock_request(
+        &self,
+        object: u32,
+        request: crate::nvml_clock::ClockRequest<'_>,
+    ) -> Result<(), i32> {
+        use crate::nvml_clock::ClockRequest;
+        match request {
+            ClockRequest::Supported(params) => self.control(object, 0x20809009, params),
+            ClockRequest::Domain(params) => self.control(object, 0x20809064, params),
+            ClockRequest::Frequency(params) => self.control(object, 0x20809004, params),
+        }
+    }
+    pub(crate) fn clock_info(&mut self, device: &DeviceInfo, clock_type: u32) -> Result<u32, i32> {
+        let object = self.attach(device)?;
+        let mut cache = self.clock_domains.remove(&device.minor).unwrap_or_default();
+        let result = cache.frequency(clock_type, |request| self.clock_request(object, request));
+        self.clock_domains.insert(device.minor, cache);
+        result
+    }
+    pub(crate) fn utilization(
+        &mut self,
+        device: &DeviceInfo,
+    ) -> (i32, crate::nvml_utilization::NvmlUtilization) {
+        use crate::nvml_utilization::{self, UtilizationRequest};
+        let object = match self.attach(device) {
+            Ok(object) => object,
+            Err(status) => return (status, nvml_utilization::NvmlUtilization::default()),
+        };
+        let mut cache = self.clock_domains.remove(&device.minor).unwrap_or_default();
+        let result = nvml_utilization::query(|request| match request {
+            UtilizationRequest::Domain(kind, mask) => {
+                *mask = cache
+                    .domain(kind, &mut |request| self.clock_request(object, request))?
+                    .mask;
+                Ok(())
+            }
+            UtilizationRequest::Rates(params) => self.control(object, 0x2080a097, params),
+        });
+        self.clock_domains.insert(device.minor, cache);
+        result
     }
     pub(crate) fn performance_state(&mut self, device: &DeviceInfo) -> Result<u32, i32> {
         let object = self.attach(device)?;

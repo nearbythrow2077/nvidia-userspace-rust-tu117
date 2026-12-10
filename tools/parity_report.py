@@ -115,6 +115,8 @@ def build_report(inventory, manifest):
                                for name in memory_names],
         'temperature_api_admitted': 'nvmlDeviceGetTemperature' in admitted,
         'performance_state_apis': sorted({'nvmlDeviceGetPerformanceState', 'nvmlDeviceGetPowerState'} & admitted.keys()),
+        'clock_and_utilization_apis': sorted({'nvmlDeviceGetClockInfo', 'nvmlDeviceGetUtilizationRates'} & admitted.keys()),
+        'architecture_apis': sorted({'nvmlDeviceGetArchitecture', 'nvmlDeviceGetCudaComputeCapability'} & admitted.keys()),
         'rm_retry_source_referenced': 'src/rm_retry.rs' in sources,
         'manifest_remaining': manifest.get('remaining', []),
         'interpretation': 'Manifest-admitted names and source/evidence references describe scoped work. They do not prove complete initialization, telemetry or Resource Manager equivalence.',
@@ -168,7 +170,11 @@ def markdown(report):
     if scope['performance_state_apis']:
         thermal_state += ' Scoped performance-state queries: ' + ', '.join(scope['performance_state_apis']) + '. These do not measure power consumption.'
     if scope['rm_retry_source_referenced']:
-        rm_evidence += ' The manifest also references recovered ordinary-control retries in src/rm_retry.rs; syscall failures and other recovery paths remain unproved.'
+        rm_evidence += ' The manifest also references recovered ordinary-control retries in src/rm_retry.rs; inspect component evidence for syscall failures and remaining recovery gaps.'
+    if scope['clock_and_utilization_apis']:
+        thermal_state += ' Scoped clock/utilization queries: ' + ', '.join(scope['clock_and_utilization_apis']) + '; see their cache, response and error evidence.'
+    if scope['architecture_apis']:
+        thermal_state += ' Scoped architecture queries: ' + ', '.join(scope['architecture_apis']) + '.'
     lines = ['# Userspace parity investigation ledger', '',
              'Full one-to-one parity is **unproved**. No library in this ledger is classified as a complete replacement.', '',
              f'The pinned installed-library inventory contains {len(report["libraries"])} libraries, '

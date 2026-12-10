@@ -49,6 +49,21 @@ pub struct DriverSession {
 }
 
 impl DriverSession {
+    pub(crate) fn utilization(
+        &self,
+        device: &DeviceInfo,
+    ) -> (i32, crate::nvml_utilization::NvmlUtilization) {
+        match self.rm.lock() {
+            Ok(mut rm) => rm.utilization(device),
+            Err(_) => (999, crate::nvml_utilization::NvmlUtilization::default()),
+        }
+    }
+    pub(crate) fn clock_info(&self, device: &DeviceInfo, clock_type: u32) -> Result<u32, i32> {
+        self.rm
+            .lock()
+            .map_err(|_| 999)?
+            .clock_info(device, clock_type)
+    }
     pub(crate) fn performance_state(&self, device: &DeviceInfo) -> Result<u32, i32> {
         self.rm.lock().map_err(|_| 999)?.performance_state(device)
     }

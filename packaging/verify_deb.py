@@ -112,7 +112,7 @@ def main():
               'library_sha256': digest(library), 'source_commit': info['source_commit'],
               'source_dirty': info['source_dirty'], 'native_exports': len(actual) - 1,
               'checks': ['root ownership', 'safe permissions', 'payload allowlist', 'no maintainer scripts',
-                         'all md5sums and build-info SHA256 hashes', 'all 32 C ABI exports',
+                         'all md5sums and build-info SHA256 hashes', f'all {len(actual)} C ABI exports',
                          'private library loader paths', 'extracted header and C example', 'scalar calls',
                          'Lintian with errors and warnings treated as failures'],
               'live_gpu_demo': args.with_live, 'api_regressions': args.with_regressions,
