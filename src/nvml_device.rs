@@ -450,10 +450,9 @@ pub unsafe extern "C" fn nvmlDeviceGetVbiosVersion(
 /// `output` must be null or writable for `length` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn nvmlSystemGetDriverVersion(output: *mut c_char, length: u32) -> i32 {
-    with_initialized(|_| {
-        // SAFETY: caller grants the buffer; the backend's strict version ioctl
-        // admitted exactly this release before the session became initialized.
-        unsafe { write_string(crate::linux_backend::DRIVER_VERSION, output, length) }
+    with_initialized(|session| {
+        // SAFETY: the caller grants the output buffer for the supplied length.
+        unsafe { write_string(session.driver_version, output, length) }
     })
 }
 

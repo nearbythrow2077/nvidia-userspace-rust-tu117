@@ -17,11 +17,12 @@ PACKAGE = 'nvidia-userspace-re'
 MAINTAINER = 'nearbythrow2077 <158324986+nearbythrow2077@users.noreply.github.com>'
 DESCRIPTION = '''Experimental NVIDIA userspace reconstruction in Rust
  Selected NVIDIA 595.99.02 userspace API routines, including read-only
- NVML initialization, enumeration, identity, memory and process-name queries.
+ NVML initialization, enumeration, identity, memory, telemetry and
+ process-name queries.
  Includes an independent direct-kernel backend, C header and demos.
  This partial implementation does not provide graphics rendering,
- CUDA execution, video encoding or runtime telemetry.
- Device queries require the existing NVIDIA 595.99.02 kernel driver.
+ CUDA execution or video encoding.
+ Device queries require NVIDIA kernel driver 595.99.02 or 595.112.07.
  The library is installed in a private directory with its own name.'''
 
 
