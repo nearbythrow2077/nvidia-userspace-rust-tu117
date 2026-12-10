@@ -48,10 +48,33 @@ pub struct DeviceInfo {
 pub struct DriverSession {
     pub devices: Vec<DeviceInfo>,
     pub(crate) driver_version: &'static str,
-    rm: Mutex<crate::rm_backend::RmClient>,
+    pub(crate) rm: Mutex<crate::rm_backend::RmClient>,
 }
 
 impl DriverSession {
+    pub(crate) fn architecture_info(
+        &self,
+        device: &DeviceInfo,
+    ) -> Result<crate::nvml_architecture::ArchitectureInfo, i32> {
+        self.rm
+            .lock()
+            .map_err(|_| ERROR_UNKNOWN)?
+            .architecture_info(device)
+    }
+
+    /// Query RM and compute the recorded TU117 GPFIFO choice for a device index.
+    ///
+    /// Returns an NVML-style status on failure, including 3 for unverified
+    /// hardware or no matching class. This query leaves channel allocation to
+    /// the caller's CUDA driver.
+    pub fn gpfifo_selection(&self, index: usize) -> Result<crate::cuda::GpfifoSelection, i32> {
+        let device = self.devices.get(index).ok_or(2)?;
+        self.rm
+            .lock()
+            .map_err(|_| ERROR_UNKNOWN)?
+            .gpfifo_selection(device)
+    }
+
     pub(crate) fn utilization(
         &self,
         device: &DeviceInfo,
