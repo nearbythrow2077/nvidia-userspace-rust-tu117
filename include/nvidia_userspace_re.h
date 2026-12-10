@@ -58,6 +58,10 @@ int32_t nvmlDeviceGetTemperature(nvmlDevice_t device, uint32_t sensor, uint32_t 
 /* P0..P15 or UNKNOWN (32), not power consumption in watts. */
 int32_t nvmlDeviceGetPerformanceState(nvmlDevice_t device, uint32_t *output);
 int32_t nvmlDeviceGetPowerState(nvmlDevice_t device, uint32_t *output);
+/* Clock types: graphics0, SM1, memory2, video3; output MHz. */
+int32_t nvmlDeviceGetClockInfo(nvmlDevice_t device, uint32_t clock_type, uint32_t *output);
+typedef struct { uint32_t gpu, memory; } nvmlUtilization_t;
+int32_t nvmlDeviceGetUtilizationRates(nvmlDevice_t device, nvmlUtilization_t *output);
 
 int32_t cuGetErrorName(int32_t code, const char **output);
 int32_t cuGetErrorString(int32_t code, const char **output);

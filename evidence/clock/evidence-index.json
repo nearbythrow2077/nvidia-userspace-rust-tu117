@@ -1,0 +1,22 @@
+{
+  "original_sha256": "770e9de75c14b07cce9718b214700b10e6d6866f7383101d6fe530352543b1de",
+  "rea_record": "evidence/performance/rea-nvmlDeviceGetClockInfo.json",
+  "rea_evidence_id": "ev_24ef8ea23b968f57dc72c3462103779ba759f8b158237197a397e2936d159cd8",
+  "files_sha256": {
+    "evidence/clock/cache-init.asm": "4bcc47f62b34941157ddcc41571c73e15e150cd184f8ae9491690f772f90624d",
+    "evidence/clock/domain-discovery.asm": "1d514f637a6cff0f74307ca2aeb76cd8a1359a5cba1355f089dd6397ac88cb54",
+    "evidence/clock/discovery.asm": "2890315640f95542df4c9f47158287b54a439189cc765a4ae3f51007181bafc1",
+    "evidence/clock/validator.asm": "6e68225f99b4ae66041dd87b1d0530062a034aefe12c3076055acc3781e653ba",
+    "evidence/clock/NOTES.md": "aedb95495c1eb9692b208613b287103298409f30d3bb96a5de7e128233c99fca",
+    "evidence/clock/validation.json": "86896e9eacab6731acd2f070bed6cb1dc3dd6119f3687d48bb9a5b9d2a4085cc",
+    "evidence/clock/frequency.asm": "434393e3a137deb38c94e78ad0cef40503c699686aa98e57532eda22ba583b0a",
+    "src/nvml_clock.rs": "9ac58a9a146f65b6e557bce77f47ac06f6a18ebb6afb6588c328dca6128d3f92",
+    "validation/verify_nvml_clock.py": "1e72732ba5681a4896db03f708e0f80cb98a1cee2e5cf8650dc4a98368e1082b",
+    "validation/clock_reply_fixture.c": "d3f97e8c48e4cc88b94f23ede4eb6ae36aa12487a189c8be75c191b2e07e79df"
+  },
+  "limitations": [
+    "Ordinary physical GPU path only; capability-before-output checks and alternate backends unresolved",
+    "NULL-handle original crash deliberately differs from safe Rust error2",
+    "Sequential live stable brackets and finite synthetic matrix are scoped evidence, not full parity"
+  ]
+}

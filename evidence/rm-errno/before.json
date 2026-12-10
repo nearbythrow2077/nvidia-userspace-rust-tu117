@@ -1,0 +1,1069 @@
+{
+  "status": "failed",
+  "case_count": 26,
+  "failure_count": 24,
+  "failures": [
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 1,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 1,
+        "result": {
+          "status": 4,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 2,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 2,
+        "result": {
+          "status": 9,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 5,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 5,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 9,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 9,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 11,
+        "result": {
+          "status": 0,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a508000000a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": 8
+        },
+        "requests": 3
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 11,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 12,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 12,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 13,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 13,
+        "result": {
+          "status": 4,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 16,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 16,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 19,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 19,
+        "result": {
+          "status": 9,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 22,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 22,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 25,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 25,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 110,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 110,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 1,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 1,
+        "result": {
+          "status": 4,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 2,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 2,
+        "result": {
+          "status": 9,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 5,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 5,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 9,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 9,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 11,
+        "result": {
+          "status": 0,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a508000000a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": 8
+        },
+        "requests": 3
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 11,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 12,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 12,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 13,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 13,
+        "result": {
+          "status": 4,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 16,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 16,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 19,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 19,
+        "result": {
+          "status": 9,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 22,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 22,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 25,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 25,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    },
+    {
+      "original": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 110,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      "rust": {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 110,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    }
+  ],
+  "cases": {
+    "original": [
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 1,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 2,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 4,
+        "result": {
+          "status": 0,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a508000000a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": 8
+        },
+        "requests": 3
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 5,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 9,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 11,
+        "result": {
+          "status": 0,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a508000000a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": 8
+        },
+        "requests": 3
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 12,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 13,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 16,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 19,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 22,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 25,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 110,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 1,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 2,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 4,
+        "result": {
+          "status": 0,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a508000000a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": 8
+        },
+        "requests": 3
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 5,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 9,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 11,
+        "result": {
+          "status": 0,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a508000000a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": 8
+        },
+        "requests": 3
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 12,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 13,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 16,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 19,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 22,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 25,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 110,
+        "result": {
+          "status": 17,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    ],
+    "rust": [
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 1,
+        "result": {
+          "status": 4,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 2,
+        "result": {
+          "status": 9,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 4,
+        "result": {
+          "status": 0,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a508000000a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": 8
+        },
+        "requests": 3
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 5,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 9,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 11,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 12,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 13,
+        "result": {
+          "status": 4,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 16,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 19,
+        "result": {
+          "status": 9,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 22,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 25,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPerformanceState",
+        "errno": 110,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 1,
+        "result": {
+          "status": 4,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 2,
+        "result": {
+          "status": 9,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 4,
+        "result": {
+          "status": 0,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a508000000a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": 8
+        },
+        "requests": 3
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 5,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 9,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 11,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 12,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 13,
+        "result": {
+          "status": 4,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 16,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 19,
+        "result": {
+          "status": 9,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 22,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 25,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      },
+      {
+        "function": "nvmlDeviceGetPowerState",
+        "errno": 110,
+        "result": {
+          "status": 999,
+          "output_hex": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+          "state": null
+        },
+        "requests": 1
+      }
+    ]
+  },
+  "library_sha256": "01a50222c9e8d83f5e9c9535c7b7e92f83f14adad03a9b48b1c706f20ba47848",
+  "original_sha256": "770e9de75c14b07cce9718b214700b10e6d6866f7383101d6fe530352543b1de",
+  "fixture_sha256": "c96e91e1dd25a605d6757f248780c47331616665bf9e85bd8e73681391856bb3",
+  "scope": "Owned processes; synthetic failures only for performance control0x20802068; real initialization/attachment; no device-setting changes",
+  "limits": [
+    "Ordinary RM control errors only, not open/alloc/free/card-info or special-control paths",
+    "Finite transient EINTR/EAGAIN, not indefinitely failing syscalls or real device recovery"
+  ]
+}

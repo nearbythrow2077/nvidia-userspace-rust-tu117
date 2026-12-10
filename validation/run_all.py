@@ -36,6 +36,10 @@ def main():
             commands.append(('thermal_policy', ['--library', str(library), '--out', str(outdir/'thermal-policy.json')]))
         if (ROOT / 'validation/verify_nvml_performance.py').exists():
             commands.append(('nvml_performance', ['--library', str(library), '--out', str(outdir/'nvml-performance.json')]))
+        if (ROOT / 'validation/verify_rm_errno.py').exists():
+            commands.append(('rm_errno', ['--library', str(library), '--out', str(outdir/'rm-errno.json')]))
+        for component in ['nvml_clock', 'nvml_utilization']:
+            commands.append((component, ['--library', str(library), '--out', str(outdir/f'{component}.json')]))
     results=[]
     for component,arguments in commands:
         command=[sys.executable,str(ROOT/f'validation/verify_{component}.py'),*arguments]
