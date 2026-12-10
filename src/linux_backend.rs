@@ -1,4 +1,4 @@
-//! Read-only NVIDIA Linux kernel backend for the pinned 595.99.02 UAPI.
+//! Read-only NVIDIA Linux kernel backend for supported R595 releases.
 //!
 //! Static identity uses the public card-information ioctl and correlated kernel
 //! metadata. Initialization now also owns a real RM client; memory queries lazily
@@ -14,7 +14,9 @@ use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::sync::Mutex;
 
+/// Reference release used to reconstruct and validate the userspace APIs.
 pub const DRIVER_VERSION: &str = "595.99.02";
+const SUPPORTED_DRIVER_VERSIONS: [&str; 2] = [DRIVER_VERSION, "595.112.07"];
 const NV_MAX_DEVICES: usize = 32;
 const ERROR_NO_PERMISSION: i32 = 4;
 const ERROR_DRIVER_NOT_LOADED: i32 = 9;
@@ -45,6 +47,7 @@ pub struct DeviceInfo {
 #[derive(Debug)]
 pub struct DriverSession {
     pub devices: Vec<DeviceInfo>,
+    pub(crate) driver_version: &'static str,
     rm: Mutex<crate::rm_backend::RmClient>,
 }
 
@@ -156,28 +159,34 @@ fn call_ioctl<T>(file: &File, command: c_ulong, argument: &mut T) -> Result<(), 
     }
 }
 
-fn check_version(file: &File) -> Result<(), i32> {
+fn check_version(
+    mut version_ioctl: impl FnMut(&mut ApiVersion) -> Result<(), io::Error>,
+) -> Result<&'static str, i32> {
     let mut query = ApiVersion {
         command: u32::from(b'2'),
         reply: 0,
         version: [0; 64],
     };
-    call_ioctl(file, VERSION_REQUEST, &mut query).map_err(|error| io_error(&error, true))?;
+    version_ioctl(&mut query).map_err(|error| io_error(&error, true))?;
     let end = query
         .version
         .iter()
         .position(|&b| b == 0)
         .ok_or(ERROR_UNKNOWN)?;
-    if query.reply != 1 || query.version[..end] != *DRIVER_VERSION.as_bytes() {
+    if query.reply != 1 {
         return Err(ERROR_LIB_RM_VERSION_MISMATCH);
     }
+    let version = SUPPORTED_DRIVER_VERSIONS
+        .into_iter()
+        .find(|version| version.as_bytes() == &query.version[..end])
+        .ok_or(ERROR_LIB_RM_VERSION_MISMATCH)?;
     let mut strict = ApiVersion {
         command: 0,
         reply: 0,
         version: [0; 64],
     };
-    strict.version[..DRIVER_VERSION.len()].copy_from_slice(DRIVER_VERSION.as_bytes());
-    call_ioctl(file, VERSION_REQUEST, &mut strict).map_err(|error| {
+    strict.version[..version.len()].copy_from_slice(version.as_bytes());
+    version_ioctl(&mut strict).map_err(|error| {
         if error.raw_os_error() == Some(22) {
             ERROR_LIB_RM_VERSION_MISMATCH
         } else {
@@ -187,7 +196,7 @@ fn check_version(file: &File) -> Result<(), i32> {
     if strict.reply != 1 {
         return Err(ERROR_LIB_RM_VERSION_MISMATCH);
     }
-    Ok(())
+    Ok(version)
 }
 
 fn required<'a>(metadata: &'a BTreeMap<&str, &str>, key: &str) -> Result<&'a str, i32> {
@@ -304,10 +313,11 @@ pub fn connect(flags: u32) -> Result<DriverSession, i32> {
         .write(true)
         .open("/dev/nvidiactl")
         .map_err(|error| io_error(&error, true))?;
-    check_version(&control)?;
+    let driver_version = check_version(|query| call_ioctl(&control, VERSION_REQUEST, query))?;
     if flags & 2 != 0 {
         return Ok(DriverSession {
             devices: Vec::new(),
+            driver_version,
             rm: Mutex::new(crate::rm_backend::RmClient::new(control)?),
         });
     }
@@ -334,6 +344,7 @@ pub fn connect(flags: u32) -> Result<DriverSession, i32> {
     }
     Ok(DriverSession {
         devices,
+        driver_version,
         rm: Mutex::new(crate::rm_backend::RmClient::new(control)?),
     })
 }
@@ -366,6 +377,46 @@ mod tests {
         assert_eq!(offset_of!(PciInfo, device_id), 10);
         assert_eq!(VERSION_REQUEST, 0xc04846d2);
         assert_eq!(CARD_REQUEST, 0xc90046c8);
+    }
+
+    #[test]
+    fn strictly_checks_the_kernel_reported_release() {
+        for version in ["595.99.02", "595.112.07"] {
+            for accepted in [false, true] {
+                let mut commands = Vec::new();
+                let result = check_version(|query| {
+                    commands.push(query.command);
+                    if query.command == u32::from(b'2') {
+                        query.version[..version.len()].copy_from_slice(version.as_bytes());
+                        query.reply = 1;
+                    } else {
+                        assert_eq!(&query.version[..version.len()], version.as_bytes());
+                        assert_eq!(query.version[version.len()], 0);
+                        query.reply = u32::from(accepted);
+                    }
+                    Ok(())
+                });
+                assert_eq!(commands, [u32::from(b'2'), 0]);
+                assert_eq!(
+                    result,
+                    accepted
+                        .then_some(version)
+                        .ok_or(ERROR_LIB_RM_VERSION_MISMATCH)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn rejects_an_unlisted_release_before_strict_check() {
+        let result = check_version(|query| {
+            assert_eq!(query.command, u32::from(b'2'));
+            let version = b"595.112.08";
+            query.version[..version.len()].copy_from_slice(version);
+            query.reply = 1;
+            Ok(())
+        });
+        assert_eq!(result, Err(ERROR_LIB_RM_VERSION_MISMATCH));
     }
 
     #[test]

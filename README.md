@@ -1,6 +1,6 @@
 # NVIDIA userspace reconstruction in Rust
 
-This project contains a runnable reconstruction of selected host-side NVIDIA driver routines from the installed **595.99.02** release. REA supplied static binary evidence; direct calls to the original libraries supplied the behavioral oracle. The Rust library has its own name, `libnvidia_userspace_re.so`.
+This project contains a runnable reconstruction of selected host-side NVIDIA driver routines from the **595.99.02** reference release. REA supplied static binary evidence; direct calls to the original libraries supplied the behavioral oracle. The Rust library has its own name, `libnvidia_userspace_re.so`.
 
 The **0.3.0 development tree covers 39 native exports**, including NVML lifecycle, identity, lookup, process-name, framebuffer-memory, BAR1-memory, GPU-temperature, performance-state, clock and utilization queries. Initialization allocates a kernel Resource Manager client. Memory and telemetry queries create and retain device/subdevice objects and read live kernel data; shutdown releases the owned objects. Its independent Rust backend does not load NVIDIA's userspace libraries. **Full one-to-one parity remains unachieved.** Rendering, GPU compute, video encoding, most telemetry and full device management remain unimplemented. Installing this library under NVIDIA library names would not provide a working replacement driver.
 
@@ -33,7 +33,7 @@ cc -std=c11 -Wall -Wextra -Werror examples/query.c -I include \
 ./target/query
 ```
 
-The C header is `include/nvidia_userspace_re.h`. `examples/devices.c` links the same way as `examples/query.c`. The device demo needs access to `/dev/nvidiactl`, `/proc/driver/nvidia`, and PCI sysfs on the pinned **595.99.02** driver. The backend checks the driver version before using its UAPI. On the tested host it prints:
+The C header is `include/nvidia_userspace_re.h`. `examples/devices.c` links the same way as `examples/query.c`. The device demo needs access to `/dev/nvidiactl`, the GPU device nodes, `/proc/driver/nvidia`, and PCI sysfs. The backend supports **595.99.02** and **595.112.07** and completes a strict version handshake before using the RM UAPI. On the tested host it prints:
 
 ```text
 GPUs: 1
@@ -54,7 +54,7 @@ The experimental amd64 package installs the library under
 `/usr/include/nvidia-userspace-re/`, and two commands: `nvrs-query` and
 `nvrs-devices`. Its runtime dependencies are generated from the actual ELF
 symbols; this release needs `libc6 (>= 2.34)` and `libgcc-s1 (>= 4.2)`.
-GPU queries additionally need the existing 595.99.02 kernel driver.
+GPU queries from a development build require the 595.99.02 or 595.112.07 kernel driver.
 
 The historical [v0.2.0 source tag](https://github.com/nearbythrow2077/nvidia-userspace-rust/tree/v0.2.0) remains available.
 The original v0.1.0 and v0.2.0 package files and validation attachments are
@@ -156,7 +156,7 @@ python3 -B validation/test_benchmark_comparison.py
 | NVML | `nvmlDeviceGetIndex`, `nvmlDeviceGetMinorNumber` | Current index and kernel device minor |
 | NVML | `nvmlDeviceGetName`, `nvmlDeviceGetUUID`, `nvmlDeviceGetVbiosVersion` | Kernel-backed identity and exact buffer behavior |
 | NVML | `nvmlDeviceGetPciInfo`, `_v2`, `_v3` | Original 32/36/68-byte layout writes, preserved array tails |
-| NVML | `nvmlSystemGetDriverVersion` | Initialized driver version query |
+| NVML | `nvmlSystemGetDriverVersion` | Kernel release verified during initialization |
 | NVML | `nvmlSystemGetProcessName` | Raw `/proc/<unsigned pid>/cmdline` reads, truncation and error behavior |
 | NVML | `nvmlDeviceGetMemoryInfo`, `_v2` | Live framebuffer counters, separate v2 reserved memory, legacy reserved+used accounting, version/status/write behavior |
 | NVML | `nvmlDeviceGetBAR1MemoryInfo` | Live BAR1 counters and recovered physical-device output behavior |
@@ -181,17 +181,17 @@ Version values are build observations. They do not mean the Rust library can run
 
 ## Validation and evidence
 
-Run all differential checks against the supplied build, writing results to a **new** directory:
+The full differential suite uses the original 595.99.02 libraries. Run it against a fresh release build, writing results to a **new** directory:
 
 ```sh
-python3 validation/run_all.py --library bin/libnvidia_userspace_re.so \
+python3 validation/run_all.py --library target/release/libnvidia_userspace_re.so \
   --outdir /tmp/nvrs-validation-new
 ```
 
 Include the hardware-backed device, lifecycle, and process-name checks with:
 
 ```sh
-python3 validation/run_all.py --library bin/libnvidia_userspace_re.so \
+python3 validation/run_all.py --library target/release/libnvidia_userspace_re.so \
   --with-live --outdir /tmp/nvrs-validation-live-new
 ```
 
@@ -217,7 +217,7 @@ python3 tools/inventory_userspace.py --out /tmp/nvidia-userspace-new.json
 
 The earlier `nvmlInit_v2` result of **9 (`Driver Not Loaded`)** came from sandbox device isolation. Outside that sandbox, both original NVML and the Rust backend initialize successfully against the real GPU. Process-name behavior is now recovered and validated with genuine original initialization.
 
-The backend is an independent implementation of the observed API behavior, rather than a translation of NVIDIA's entire Resource Manager stack. Current live coverage is one physical GTX 1650 Ti on Linux x86-64 with driver 595.99.02. Multi-GPU ordering, physically GPU-less hosts, MIG, excluded GPUs, hotplug, fork recovery, and initialization failures beyond the recorded kernel checks remain unverified. The NO_ATTACH flag (`0x2`) exposes an initialized empty inventory on this host; unknown flag bits are accepted on the tested paths. Initialization reference counts preserve that first session until the last shutdown.
+The backend is an independent implementation of the observed API behavior, rather than a translation of NVIDIA's entire Resource Manager stack. Live coverage is one physical GTX 1650 Ti on Linux x86-64. The original suites use driver 595.99.02. On 595.112.07, live comparisons also covered memory, temperature, performance state, clocks and utilization against the installed NVML. Multi-GPU ordering, physically GPU-less hosts, MIG, excluded GPUs, hotplug, fork recovery, and initialization failures beyond the recorded kernel checks remain unverified. The NO_ATTACH flag (`0x2`) exposes an initialized empty inventory on this host; unknown flag bits are accepted on the tested paths. Initialization reference counts preserve that first session until the last shutdown.
 
 Opaque handles belong to this library and must not be passed to NVIDIA's library, or vice versa. The Rust facade rejects unknown handle tokens instead of dereferencing them; the original library can crash on arbitrary non-null invalid handles. That out-of-contract behavior is intentionally not reproduced. Original instrumentation, environment hooks, and full attachment/teardown semantics remain outside coverage. The proc process-name reader uses libc to preserve observed byte behavior; permission-denied and mid-read errors have static evidence but no dynamic fault injection.
 

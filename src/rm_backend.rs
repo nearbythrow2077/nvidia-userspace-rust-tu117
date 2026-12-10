@@ -118,7 +118,7 @@ fn status(raw: u32) -> Result<(), i32> {
 }
 
 impl RmClient {
-    /// Caller has strictly checked this control fd against driver595.99.02.
+    /// Caller has strictly checked the kernel release on this control fd.
     pub(crate) fn new(control: File) -> Result<Self, i32> {
         let mut root = Alloc::default();
         invoke(&control, 43, &mut root)?;
