@@ -3,7 +3,7 @@
   "target_release": "595.99.02",
   "target_abi": "Linux amd64 System V C ABI",
   "scope": "Selected userspace routines and scoped RM-backed NVML identity, memory and telemetry",
-  "native_export_count": 39,
+  "native_export_count": 41,
   "extra_project_specific_exports": [
     "nvrsNvencDecodeApiVersion"
   ],
@@ -472,6 +472,30 @@
       "original_symbol_size": 474,
       "coverage": "Ordinary physical-GPU utilization via cached graphics/memory domains; status and partial-output behavior; alternate backends unverified",
       "evidence": "evidence/utilization/"
+    },
+    {
+      "name": "nvmlDeviceGetArchitecture",
+      "source": "src/nvml_architecture.rs",
+      "body_source": "src/rm_backend.rs",
+      "original_path": "/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.595.99.02",
+      "original_sha256": "770e9de75c14b07cce9718b214700b10e6d6866f7383101d6fe530352543b1de",
+      "original_build_id": "905d309fa6cea50f6607203c9843f5cea72efa77",
+      "original_elf_virtual_address": "0x92af0",
+      "original_symbol_size": 474,
+      "coverage": "Ordinary physical-device architecture or compute capability decoded from cached RM architecture information. Live TU117 comparison on 595.112.07.",
+      "evidence": "evidence/architecture/"
+    },
+    {
+      "name": "nvmlDeviceGetCudaComputeCapability",
+      "source": "src/nvml_architecture.rs",
+      "body_source": "src/rm_backend.rs",
+      "original_path": "/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.595.99.02",
+      "original_sha256": "770e9de75c14b07cce9718b214700b10e6d6866f7383101d6fe530352543b1de",
+      "original_build_id": "905d309fa6cea50f6607203c9843f5cea72efa77",
+      "original_elf_virtual_address": "0x3a040",
+      "original_symbol_size": 463,
+      "coverage": "Ordinary physical-device architecture or compute capability decoded from cached RM architecture information. Live TU117 comparison on 595.112.07.",
+      "evidence": "evidence/architecture/"
     }
   ],
   "library_sha256": "1b441c290fe51509abbd83916ff579e1843195360dc7134cd42420acbe14e39e",

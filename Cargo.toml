@@ -9,6 +9,9 @@ license = "MIT"
 name = "nvidia_userspace_re"
 crate-type = ["rlib", "cdylib"]
 
+[features]
+vendor-interop = []
+
 [profile.release]
 panic = "abort"
 

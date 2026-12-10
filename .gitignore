@@ -1,3 +1,10 @@
 /target/
 __pycache__/
 /dist/
+
+# Local NVIDIA userspace reports and verification evidence
+/docs/nvidia-userspace/
+/evidence/cuda/595.112.07/
+/evidence/nvml/595.112.07/
+/evidence/ptxjit/595.112.07/
+/evidence/vulkan/595.112.07/

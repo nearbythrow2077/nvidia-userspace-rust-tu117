@@ -2,6 +2,7 @@
 //! NVIDIA595.99.02 public nvos/class/control declarations. Owns real kernel RM
 //! client/device/subdevice objects. Does not load NVIDIA userspace code.
 use crate::linux_backend::DeviceInfo;
+use crate::nvml_architecture::ArchitectureInfo;
 use std::collections::BTreeMap;
 use std::ffi::{c_int, c_ulong, c_void};
 use std::fs::{File, OpenOptions};
@@ -70,6 +71,8 @@ pub(crate) struct RmClient {
     next_object: u32,
     thermal_targets: BTreeMap<u32, Result<u32, i32>>,
     clock_domains: BTreeMap<u32, crate::nvml_clock::ClockCache>,
+    architectures: BTreeMap<u32, [u32; 4]>,
+    gpfifo_selections: BTreeMap<u32, crate::cuda::GpfifoSelection>,
 }
 unsafe extern "C" {
     fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
@@ -82,7 +85,7 @@ fn os_status(error: io::Error) -> i32 {
         _ => 999,
     }
 }
-fn invoke<T>(file: &File, number: u32, value: &mut T) -> Result<(), i32> {
+pub(crate) fn invoke<T>(file: &File, number: u32, value: &mut T) -> Result<(), i32> {
     let request =
         (3u64 << 30) | ((size_of::<T>() as u64) << 16) | (u64::from(b'F') << 8) | u64::from(number);
     loop {
@@ -133,9 +136,11 @@ impl RmClient {
             next_object: 0x1000,
             thermal_targets: BTreeMap::new(),
             clock_domains: BTreeMap::new(),
+            architectures: BTreeMap::new(),
+            gpfifo_selections: BTreeMap::new(),
         })
     }
-    fn control<T>(&self, object: u32, command: u32, params: &mut T) -> Result<(), i32> {
+    pub(crate) fn control<T>(&self, object: u32, command: u32, params: &mut T) -> Result<(), i32> {
         status(self.control_raw(object, command, params)?)
     }
     fn control_raw<T>(&self, object: u32, command: u32, params: &mut T) -> Result<u32, i32> {
@@ -161,7 +166,7 @@ impl RmClient {
             crate::rm_retry::delay,
         )
     }
-    fn alloc<T>(&mut self, parent: u32, class: u32, params: &mut T) -> Result<u32, i32> {
+    pub(crate) fn alloc<T>(&mut self, parent: u32, class: u32, params: &mut T) -> Result<u32, i32> {
         let object = self.next_object;
         self.next_object = object.checked_add(1).ok_or(999)?;
         // Observed legacy NVML passes paramsSize0; the driver uses class layout.
@@ -177,7 +182,7 @@ impl RmClient {
         status(block.status)?;
         Ok(block.new)
     }
-    fn free(&self, parent: u32, object: u32) -> Result<(), i32> {
+    pub(crate) fn free(&self, parent: u32, object: u32) -> Result<(), i32> {
         let mut block = Free {
             root: self.client,
             parent,
@@ -228,6 +233,56 @@ impl RmClient {
         );
         Ok(subdevice)
     }
+    fn architecture_reply(&mut self, device: &DeviceInfo) -> Result<[u32; 4], i32> {
+        if let Some(reply) = self.architectures.get(&device.minor) {
+            return Ok(*reply);
+        }
+        let subdevice = self.attach(device)?;
+        let mut reply = [0; 4];
+        self.control(subdevice, 0x20801701, &mut reply)?;
+        self.architectures.insert(device.minor, reply);
+        Ok(reply)
+    }
+
+    pub(crate) fn architecture_info(
+        &mut self,
+        device: &DeviceInfo,
+    ) -> Result<ArchitectureInfo, i32> {
+        self.architecture_reply(device)
+            .map(ArchitectureInfo::from_response)
+    }
+
+    pub(crate) fn gpu_objects(&self, device: &DeviceInfo) -> Option<(u32, u32)> {
+        self.devices
+            .get(&device.minor)
+            .map(|gpu| (gpu.object, gpu.subdevice))
+    }
+
+    pub(crate) fn root(&self) -> (u32, &File) {
+        (self.client, &self.control)
+    }
+
+    pub(crate) fn gpfifo_selection(
+        &mut self,
+        device: &DeviceInfo,
+    ) -> Result<crate::cuda::GpfifoSelection, i32> {
+        use crate::cuda::GpfifoSelection;
+        if let Some(selection) = self.gpfifo_selections.get(&device.minor) {
+            return Ok(*selection);
+        }
+        let [architecture, implementation, ..] = self.architecture_reply(device)?;
+        // The successful attachment above owns both the device and subdevice.
+        let object = self.devices[&device.minor].object;
+        let mut reply = [0u32; 201];
+        self.control(object, 0x800292, &mut reply)?;
+        let count = (reply[0] as usize).min(reply.len() - 1);
+        let selection =
+            GpfifoSelection::for_tu117(architecture, implementation, &reply[1..1 + count])
+                .ok_or(3)?;
+        self.gpfifo_selections.insert(device.minor, selection);
+        Ok(selection)
+    }
+
     fn fb_info<const N: usize>(
         &mut self,
         device: &DeviceInfo,

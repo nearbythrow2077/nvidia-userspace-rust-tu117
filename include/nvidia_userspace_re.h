@@ -33,6 +33,8 @@ int32_t nvmlDeviceGetMinorNumber(nvmlDevice_t device, uint32_t *minor);
 int32_t nvmlDeviceGetName(nvmlDevice_t device, char *output, uint32_t length);
 int32_t nvmlDeviceGetUUID(nvmlDevice_t device, char *output, uint32_t length);
 int32_t nvmlDeviceGetVbiosVersion(nvmlDevice_t device, char *output, uint32_t length);
+int32_t nvmlDeviceGetArchitecture(nvmlDevice_t device, uint32_t *architecture);
+int32_t nvmlDeviceGetCudaComputeCapability(nvmlDevice_t device, int32_t *major, int32_t *minor);
 /* Old PCI variants write 32/36-byte prefixes; v3 uses the full 68-byte struct. */
 int32_t nvmlDeviceGetPciInfo(nvmlDevice_t device, nvmlPciInfo_t *output);
 int32_t nvmlDeviceGetPciInfo_v2(nvmlDevice_t device, nvmlPciInfo_t *output);

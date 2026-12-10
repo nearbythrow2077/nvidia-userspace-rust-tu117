@@ -5,9 +5,11 @@
 //! Evidence and differential validators accompany each reconstructed component.
 
 pub mod cuda;
+pub mod cuda_context;
 pub mod linux_backend;
 pub mod nvenc;
 pub mod nvml;
+pub mod nvml_architecture;
 pub mod nvml_clock;
 pub mod nvml_device;
 pub mod nvml_memory;
@@ -16,6 +18,9 @@ pub mod nvml_temperature;
 pub mod nvml_utilization;
 pub mod opticalflow;
 pub mod process_name;
+pub mod ptx;
 mod rm_backend;
 mod rm_retry;
 pub mod tls;
+#[cfg(feature = "vendor-interop")]
+pub mod vendor;

@@ -1,10 +1,40 @@
 //! CUDA CPU-only error dictionaries and driver interface version recovered from
 //! libcuda.so.595.99.02. See evidence/cuda/NOTES.md for exact provenance.
 //!
-//! This reconstructs the unhooked lookup/value paths. It does not implement CUDA
-//! initialization, GPU execution, teardown guards, logging or interception hooks.
+//! Includes the TU117 GPFIFO class-selection policy observed on 595.112.07.
 
 use std::ffi::{CStr, c_char};
+
+/// Channel classes computed from the RM architecture and supported-class replies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GpfifoSelection {
+    pub architecture_default: u32,
+    pub selected_class: u32,
+}
+
+impl GpfifoSelection {
+    /// Apply the observed 595.112.07 policy to a TU117 architecture reply.
+    ///
+    /// The first supported class in driver preference order takes precedence.
+    /// Returns `None` for an unverified architecture pair or an empty match.
+    pub fn for_tu117(architecture: u32, implementation: u32, supported: &[u32]) -> Option<Self> {
+        if (architecture, implementation) != (0x160, 7) {
+            return None;
+        }
+        // The default comes from the architecture block at ELF VA 0x30c856.
+        // The class table at 0x5403c40 supplies the final choice at 0x21ffdf.
+        const PREFERENCE: [u32; 8] = [
+            0xc96f, 0xc86f, 0xc56f, 0xc46f, 0xc36f, 0xc06f, 0xb06f, 0xa16f,
+        ];
+        let selected_class = PREFERENCE
+            .into_iter()
+            .find(|class| supported.contains(class))?;
+        Some(Self {
+            architecture_default: 0xc46f,
+            selected_class,
+        })
+    }
+}
 
 /// Driver interface value written by the observed unhooked implementation.
 pub const DRIVER_INTERFACE_VERSION: i32 = 13020;
@@ -188,6 +218,28 @@ pub unsafe extern "C" fn cuDriverGetVersion(output: *mut i32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tu117_channel_class_uses_driver_preference() {
+        let select = |supported| GpfifoSelection::for_tu117(0x160, 7, supported);
+        assert_eq!(
+            select(&[0x100, 0xc36f, 0xc46f]),
+            Some(GpfifoSelection {
+                architecture_default: 0xc46f,
+                selected_class: 0xc46f,
+            })
+        );
+        // Synthetic disagreement exercises the policy without allocating a channel.
+        assert_eq!(
+            select(&[0xc36f]),
+            Some(GpfifoSelection {
+                architecture_default: 0xc46f,
+                selected_class: 0xc36f,
+            })
+        );
+        assert_eq!(select(&[0x100, 0xc5c0]), None);
+        assert_eq!(GpfifoSelection::for_tu117(0x160, 8, &[0xc46f]), None);
+    }
+
     #[test]
     fn dictionary_is_unique_sorted_and_complete_for_this_observed_table() {
         assert_eq!(ERROR_TABLE.len(), 102);
