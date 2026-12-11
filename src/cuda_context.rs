@@ -128,7 +128,8 @@ fn uuid_bytes(uuid: &str) -> Result<[u8; 16]> {
     if digits.len() != 32 || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(ContextError::UnsupportedDevice);
     }
-    for (byte, text) in result.iter_mut().zip(digits.as_bytes().chunks_exact(2)) {
+    let (pairs, _) = digits.as_bytes().as_chunks::<2>();
+    for (byte, text) in result.iter_mut().zip(pairs) {
         *byte = u8::from_str_radix(std::str::from_utf8(text).unwrap(), 16).unwrap();
     }
     Ok(result)
@@ -210,7 +211,7 @@ fn register_gpu(uvm_fd: &File, uuid: &[u8; 16]) -> Result<()> {
 pub struct ContextDevice(Arc<DeviceConnection>);
 
 struct DeviceConnection {
-    _gpu_registration: File,
+    _gpu_registration: Option<File>,
     rm: Mutex<RmClient>,
     uuid: [u8; 16],
     gpu: u32,
@@ -222,6 +223,10 @@ struct DeviceConnection {
 impl ContextDevice {
     /// Discover and open the requested physical device on the verified driver.
     pub fn open(index: usize) -> Result<Self> {
+        Self::connect(index, true)
+    }
+
+    fn connect(index: usize, retain_registration: bool) -> Result<Self> {
         let session = linux_backend::connect(0).map_err(ContextError::Driver)?;
         let device = session
             .devices
@@ -242,9 +247,14 @@ impl ContextDevice {
             .into_inner()
             .map_err(|_| ContextError::Driver(999))?;
         let (gpu, subdevice) = rm.gpu_objects(device).ok_or(ContextError::InvalidDevice)?;
-        let registration = open_device("/dev/nvidia-uvm")?;
-        uvm(&registration, 0x30000001, &mut Packet::<16>::zeroed(), 8)?;
-        register_gpu(&registration, &uuid)?;
+        let registration = if retain_registration {
+            let registration = open_device("/dev/nvidia-uvm")?;
+            uvm(&registration, 0x30000001, &mut Packet::<16>::zeroed(), 8)?;
+            register_gpu(&registration, &uuid)?;
+            Some(registration)
+        } else {
+            None
+        };
         Ok(Self(Arc::new(DeviceConnection {
             _gpu_registration: registration,
             rm: Mutex::new(rm),
@@ -305,7 +315,7 @@ impl Drop for Context {
 impl Context {
     /// Open the chosen physical device and create one isolated context.
     pub fn create(index: usize) -> Result<Self> {
-        ContextDevice::open(index)?.create_context()
+        ContextDevice::connect(index, false)?.create_context()
     }
 
     fn initialize(&mut self) -> Result<()> {
