@@ -248,6 +248,7 @@ pub struct ContextDevice(Arc<DeviceConnection>);
 
 struct DeviceConnection {
     _gpu_registration: Option<File>,
+    info: linux_backend::DeviceInfo,
     rm: Mutex<RmClient>,
     uuid: [u8; 16],
     gpu: u32,
@@ -293,6 +294,7 @@ impl ContextDevice {
         };
         Ok(Self(Arc::new(DeviceConnection {
             _gpu_registration: registration,
+            info: device.clone(),
             rm: Mutex::new(rm),
             uuid,
             gpu,
@@ -300,6 +302,21 @@ impl ContextDevice {
             minor: device.minor,
             channel_class: choice.selected_class,
         })))
+    }
+
+    pub fn info(&self) -> &linux_backend::DeviceInfo {
+        &self.0.info
+    }
+
+    pub fn uuid(&self) -> &[u8; 16] {
+        &self.0.uuid
+    }
+
+    /// RM framebuffer heap, excluding the driver's reservation.
+    pub fn heap_bytes(&self) -> Result<u64> {
+        let mut rm = self.0.rm.lock().map_err(|_| ContextError::Driver(999))?;
+        let [total, reserved, ..] = rm.memory_info(self.info()).map_err(ContextError::Driver)?;
+        total.checked_sub(reserved).ok_or(ContextError::InvalidSize)
     }
 
     /// Create an isolated VA space and a fresh channel on this open device.

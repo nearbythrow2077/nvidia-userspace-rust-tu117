@@ -13,7 +13,7 @@ LD_LIBRARY_PATH="$PWD/target/cuda" timeout -k 2s 15s ldd -r "$backend"
 LD_LIBRARY_PATH="$PWD/target/cuda-interop" timeout -k 2s 15s ldd -r "$backend"
 ```
 
-The native target resolves cuGetErrorString and cuDeviceGet. Nine direct
+The native target resolves cuGetErrorString, cuDeviceGet and cuDeviceGetAttribute. Eight direct
 Driver API imports remain unresolved. The optional bridge resolves all
 eleven imports and forwards the following groups.
 

@@ -1,5 +1,6 @@
 //! Synchronous TU117 Driver API subset. Context handles are thread-local.
 //! All exported raw pointers follow the CUDA C caller's lifetime contract.
+mod device;
 mod lookup;
 mod module;
 use crate::cuda_context::{

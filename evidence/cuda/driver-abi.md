@@ -44,7 +44,7 @@ The loader test compares returned addresses with the expected symbol in
 each library, including the legacy and five-argument cuGetProcAddress ABIs.
 It also invokes cuDriverGetVersion through a resolved pointer and checks
 the owning file by device and inode. The [differential probe](../../validation/verify_cuda_lookup.py)
-passed 906 comparisons against 595.112.07, including optional query output,
+passed 1086 comparisons against 595.112.07, including optional query output,
 invalid flags, out-of-range versions, missing names and output-slot changes.
 
 The native resolver exposes only implemented signatures. For example,
@@ -74,3 +74,20 @@ observed parameter layout. PTX beginning with a version directive goes
 through the installed /usr/bin/ptxas at -O3. Only register count and binary
 version attributes are implemented. Device code residency and synchronous cuLaunchKernel passed the
 [vector tests](compute.md). Relocation, fatbins and in-memory module inputs remain open.
+
+## TU117 device metadata
+
+After building the native library, run `python3 validation/verify_cuda_device.py`.
+The original device-only comparison produced identical serialized results
+in both children, SHA-256 Evidence ID
+`ev_45a86b6739664e937eb79e756a1d36e9f649f3708c6d7789a9f7bcb7f3ae2593`.
+The probe checks 122 attribute IDs, cuDeviceGetName with seven buffer
+lengths including the 64-byte write ceiling, both UUID ABIs and
+cuDeviceTotalMem_v2. RM reported 0xe83b0000 usable framebuffer bytes.
+
+The name, UUID, PCI attributes and heap are obtained from the live device.
+Other attributes use measured limits for the specific 1f95 hardware,
+driver and host configuration gated by ContextDevice::open. They describe
+hardware capabilities. Features such as memory pools still require API
+implementations, as recorded in the ledger. Rerun the probe on configuration
+changes. It compares UUID digests in memory without publishing the UUID.
