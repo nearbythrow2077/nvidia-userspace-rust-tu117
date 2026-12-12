@@ -1,5 +1,6 @@
 //! Offline Turing GPFIFO and copy method encoding. No queue writes.
 //! Field sources and scope are in evidence/cuda/push.md.
+pub mod compute;
 
 const COMPUTE: u32 = 1;
 const COPY: u32 = 4;
