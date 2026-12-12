@@ -10,6 +10,18 @@ const VERSION_UNAVAILABLE: i32 = 2;
 fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
     let version = if version < 0 { 13020 } else { version };
     let (min, max, ptr) = match name {
+        b"cuMemGetAllocationGranularity" => (
+            10020,
+            13020,
+            vmm::cuMemGetAllocationGranularity as *mut c_void,
+        ),
+        b"cuMemAddressReserve" => (10020, 13020, vmm::cuMemAddressReserve as *mut c_void),
+        b"cuMemAddressFree" => (10020, 13020, vmm::cuMemAddressFree as *mut c_void),
+        b"cuMemCreate" => (10020, 13020, vmm::cuMemCreate as *mut c_void),
+        b"cuMemRelease" => (10020, 13020, vmm::cuMemRelease as *mut c_void),
+        b"cuMemMap" => (10020, 13020, vmm::cuMemMap as *mut c_void),
+        b"cuMemUnmap" => (10020, 13020, vmm::cuMemUnmap as *mut c_void),
+        b"cuMemSetAccess" => (10020, 13020, vmm::cuMemSetAccess as *mut c_void),
         b"cuDeviceGetPCIBusId" => (4010, 13020, device::cuDeviceGetPCIBusId as *mut c_void),
         b"cuStreamGetFlags"
         | b"cuStreamQuery"

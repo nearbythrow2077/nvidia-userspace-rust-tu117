@@ -6,6 +6,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = Path("/usr/lib/x86_64-linux-gnu/libcuda.so.595.112.07")
 CASES = {
+    "cuMemGetAllocationGranularity": 10020,
+    "cuMemAddressReserve": 10020,
+    "cuMemAddressFree": 10020,
+    "cuMemCreate": 10020,
+    "cuMemRelease": 10020,
+    "cuMemMap": 10020,
+    "cuMemUnmap": 10020,
+    "cuMemSetAccess": 10020,
     "cuDeviceGetPCIBusId": 4010,
     "cuMemGetInfo_v2": 3020,
     "cuStreamCreate": 2000,

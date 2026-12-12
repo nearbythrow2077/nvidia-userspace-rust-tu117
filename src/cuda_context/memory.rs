@@ -131,7 +131,7 @@ impl Context {
     /// Map one allocation into both address spaces. Device allocations
     /// consume BAR1 while mapped. Intended for small, idle-context probes.
     pub fn allocate(&self, kind: MemoryKind, bytes: usize) -> Result<Allocation<'_>> {
-        Self::allocate_in(ContextRef::Borrowed(self), kind, bytes)
+        Self::allocate_in(ContextRef::Borrowed(self), kind, bytes, true)
     }
 
     /// For handle registries which retain allocations across API calls.
@@ -140,15 +140,34 @@ impl Context {
         kind: MemoryKind,
         bytes: usize,
     ) -> Result<Allocation<'static>> {
-        Self::allocate_in(ContextRef::Shared(Rc::clone(self)), kind, bytes)
+        Self::allocate_in(ContextRef::Shared(Rc::clone(self)), kind, bytes, true)
+    }
+
+    /// Allocate a device backing without assigning a GPU address yet.
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    pub(crate) fn physical(self: &Rc<Self>, bytes: usize) -> Result<Allocation<'static>> {
+        Self::allocate_in(
+            ContextRef::Shared(Rc::clone(self)),
+            MemoryKind::Device,
+            bytes,
+            false,
+        )
     }
 
     fn allocate_in(
         context: ContextRef<'_>,
         kind: MemoryKind,
         bytes: usize,
+        placed: bool,
     ) -> Result<Allocation<'_>> {
-        let (base, size) = context.ranges.borrow_mut().reserve(bytes)?;
+        let (base, size) = if placed {
+            context.ranges.borrow_mut().reserve(bytes)?
+        } else {
+            if bytes == 0 || !bytes.is_multiple_of(ALIGN) {
+                return Err(ContextError::InvalidSize);
+            }
+            (0, bytes)
+        };
         // Construct the guard before locking RM so every failure drops the
         // lock before cleanup tries to reacquire it.
         let mut allocation = Allocation {
@@ -177,6 +196,10 @@ impl Context {
             size,
             super::MapKind::Memory(kind),
         )?);
+        if !placed {
+            drop(rm);
+            return Ok(allocation);
+        }
         create_range(allocation.context.uvm(), base, size)?;
         allocation.has_range = true;
         map_range(allocation.context.uvm(), &rm, owner, handle, base, size)?;
@@ -186,9 +209,64 @@ impl Context {
 }
 
 impl Allocation<'_> {
+    /// The Driver API reserves a separate high VA arena. Make the
+    /// reservation inaccessible until a read/write mapping is requested.
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    pub(crate) fn reserve_at(&mut self, base: u64) -> Result<()> {
+        if self.has_range || self.base != 0 || base < END {
+            return Err(ContextError::InvalidSize);
+        }
+        create_range(self.context.uvm(), base, self.bytes)?;
+        self.has_range = true;
+        self.base = base;
+        Ok(())
+    }
+
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    pub(crate) fn enable_access(&self) -> Result<()> {
+        if !self.has_range || self.base < END {
+            return Err(ContextError::InvalidSize);
+        }
+        let owner = &*self.context.owner;
+        let rm = owner.rm.lock().map_err(|_| ContextError::Driver(999))?;
+        map_range(
+            self.context.uvm(),
+            &rm,
+            owner,
+            self.handle.ok_or(ContextError::InvalidContext)?,
+            self.base,
+            self.bytes,
+        )
+    }
+
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    pub(crate) fn unmap_physical(&mut self) -> Result<()> {
+        if !self.has_range || self.base < END {
+            return Err(ContextError::InvalidSize);
+        }
+        if self
+            .context
+            .submission
+            .as_ref()
+            .is_some_and(|s| s.pending.get())
+        {
+            return Err(ContextError::Timeout);
+        }
+        let mut params = Packet::<16>::zeroed();
+        params.u64(0, self.base);
+        uvm(self.context.uvm(), 0x22, &mut params, 8)?;
+        self.base = 0;
+        self.has_range = false;
+        Ok(())
+    }
+
     /// Raw CPU mapping, valid only until the owning allocation is freed.
     pub fn cpu_address(&self) -> *mut std::ffi::c_void {
         self.cpu.as_ref().unwrap().ptr.as_ptr()
+    }
+
+    pub fn len_bytes(&self) -> usize {
+        self.bytes
     }
 
     pub fn gpu_address(&self) -> u64 {
