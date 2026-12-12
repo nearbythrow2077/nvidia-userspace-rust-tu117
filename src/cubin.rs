@@ -136,6 +136,7 @@ pub fn single_entry(data: &[u8]) -> Result<&str> {
 pub struct Kernel<'a> {
     pub text: &'a [u8],
     pub registers: u8,
+    pub shared_bytes: u32,
     bank: &'a [u8],
     arguments: Vec<Range<usize>>,
 }
@@ -156,12 +157,31 @@ impl<'a> Kernel<'a> {
         }
         // Reject linked code and auxiliary banks until the loader can
         // place them. Other kernels in the same translation unit may use them.
+        let mut shared = None;
         for h in elf.sections.as_chunks::<64>().0 {
-            let target = word(h, 44)? as usize;
-            if target == index
-                && (matches!(word(h, 4)?, 4 | 9) || (word(h, 4)? == 8 && offset(h, 32)? != 0))
-            {
-                return Err(Error::Unsupported);
+            if word(h, 44)? as usize != index {
+                continue;
+            }
+            match word(h, 4)? {
+                4 | 9 => return Err(Error::Unsupported),
+                8 => {
+                    // SHT_NOBITS has no file-backed contents.
+                    let name = elf
+                        .names
+                        .get(word(h, 0)? as usize..)
+                        .ok_or(Error::InvalidElf)?;
+                    if shared.is_some()
+                        || !name.starts_with(format!(".nv.shared.{entry}\0").as_bytes())
+                    {
+                        return Err(Error::Unsupported);
+                    }
+                    let size = offset(h, 32)?;
+                    if size > 49152 {
+                        return Err(Error::Unsupported);
+                    }
+                    shared = Some(size as u32);
+                }
+                _ => (),
             }
         }
         if !matches!(
@@ -174,6 +194,7 @@ impl<'a> Kernel<'a> {
         Ok(Self {
             text,
             registers: (flags >> 24) as u8,
+            shared_bytes: shared.unwrap_or_default(),
             bank,
             arguments,
         })

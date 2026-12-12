@@ -15,6 +15,7 @@ pub struct Grid {
     pub blocks: [u32; 3],
     pub threads: [u32; 3],
     pub registers: u8,
+    pub shared_bytes: u32,
     pub program: u64,
     pub program_bytes: u32,
     pub constant: u64,
@@ -33,6 +34,7 @@ impl Grid {
             || !(1..=1024).contains(&ty)
             || !(1..=64).contains(&tz)
             || tx * ty * tz > 1024
+            || self.shared_bytes > 49152
             || self.registers == 0
             || self.constant_bytes > 65536
         {
@@ -57,15 +59,18 @@ impl Grid {
         // L1_SYSMEMBAR, API visible call limit and sampler index.
         q[11] = (1 << 16) | (1 << 26) | (1 << 30);
         q[12..15].copy_from_slice(&self.blocks);
-        // No dynamic shared storage. Turing SM configuration range 32..64 KiB.
-        q[17] = (9 << 18) | (17 << 25);
+        // Round per-block storage to 256 bytes. Use the larger Turing
+        // carveout above the measured 2 KiB threshold for 32-thread blocks.
+        let shared = self.shared_bytes.next_multiple_of(256);
+        let config = if shared > 2048 { 17 } else { 9 };
+        q[17] = shared | (config << 18) | (17 << 25);
         q[18] = 0x23 | (tx << 16);
         q[19] = ty | (tz << 16);
         let registers = u32::from(self.registers).next_multiple_of(8);
         if registers * (tx * ty * tz).next_multiple_of(32) > 65536 {
             return Err(EncodeError::Length);
         }
-        q[20] = 1 | (registers << 8) | (9 << 17);
+        q[20] = 1 | (registers << 8) | (config << 17);
         q[23] = fence as u32;
         q[24] = (fence >> 32) as u32 | (1 << 31);
         q[25] = payload;
@@ -162,6 +167,7 @@ mod tests {
             blocks: [3, 1, 1],
             threads: [32, 1, 1],
             registers: 12,
+            shared_bytes: 0,
             program: 0x7abd_7f26_6500,
             program_bytes: 9 * 256,
             constant: 0x7abd_7e22_0000,
@@ -189,6 +195,25 @@ mod tests {
         expected[36..38].fill(0);
         expected[48..50].fill(0);
         assert_eq!(&packet[1..], expected);
+    }
+    #[test]
+    fn shared_storage_fields() {
+        let mut g = captured();
+        for (bytes, word, config) in [
+            (128, 0x22240100, 9),
+            (257, 0x22240200, 9),
+            (1536, 0x22240600, 9),
+            (2048, 0x22240800, 9),
+            (2049, 0x22440900, 17),
+            (49152, 0x2244c000, 17),
+        ] {
+            g.shared_bytes = bytes;
+            let q = g.descriptor(4, 1).unwrap();
+            assert_eq!(q[17], word);
+            assert_eq!(q[20] >> 17, config);
+        }
+        g.shared_bytes += 1;
+        assert!(g.descriptor(4, 1).is_err());
     }
     #[test]
     fn reject_truncation() {
