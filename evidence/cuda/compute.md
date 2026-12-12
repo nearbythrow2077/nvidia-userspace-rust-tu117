@@ -140,3 +140,31 @@ via verify_cuda_ggml.py, SHA-256 Evidence ID
 `ev_3612fd259f52e47809e6124abbc01717da87c775b6f91a28e763a3e30c142bfe`.
 The larger IQ4_NL ADD test requested 57856 dynamic bytes. The 48 KiB
 guard refused it before submission, and ggml aborted on the host.
+
+## Exact dynamic shared-memory size
+
+Two vendor-only vector probes each ran six launches with no static shared
+memory. The first used three 32-thread blocks with a 65,536-byte opt-in.
+The second used a single 32×8 block with a 57,856-byte opt-in, matching
+the IQ4_NL grid, block and request limit. Both used a vector kernel. The
+[channel excerpt](shared-series.tsv) has SHA-256 Evidence ID
+`ev_fbc05e9411c97b3c499618d96b0325e29d0d4af344115631c042e01310889fa4`.
+Each synchronized launch advanced GPFIFO PUT by one. The first inline
+upload (header 6058206d) carried the exact request at byte offset 0x2c.
+QMD word 17 contained 0x22450000 for **both** 57,856 and 65,536 bytes.
+On the 32×8 block, 49,152 bytes gave 0x2244c000 and even 49,153
+gave 0x22450000. Both sequences restored their first configuration on
+returning to 1,664 bytes.
+This trace does not establish what setup is required to prevent the
+scheduler fault. The Rust launch path retains the 48 KiB limit.
+
+The [runtime probe](../../validation/cuda/shared.cu) uses inline PTX
+to read `%dynamic_smem_size` and `%total_smem_size`. On this binary,
+`cuobjdump -sass` shows c[0x0][0x2c] and SR_SMEMSZ respectively.
+Before the fix, Rust returned zero for all three dynamic sizes. With
+1,536 static bytes the observed pairs on both drivers are now
+(128, 1792), (513, 2304) and (47616, 49152). Only the second component
+includes static storage and alignment. The same module and argument
+buffer are reused for all three launches. The updated 131-line output
+from `python3 validation/verify_cuda_runtime.py` has SHA-256 Evidence ID
+`ev_0142fa91c83c1e5a6a9f7225886426433e1464b67acc2a7f80f26079ae1bf213`.

@@ -99,7 +99,20 @@ impl Grid {
     }
 
     pub fn set_parameters(&self, bank: &mut [u8]) -> Result<(), EncodeError> {
-        if bank.len() < 48 || bank.len() != self.constant_bytes as usize {
+        self.set_parameters_with_dynamic(bank, 0)
+    }
+
+    /// Bank 0 holds the exact dynamic request, while the QMD describes the
+    /// rounded total including static storage.
+    pub fn set_parameters_with_dynamic(
+        &self,
+        bank: &mut [u8],
+        dynamic: u32,
+    ) -> Result<(), EncodeError> {
+        if dynamic > self.shared_bytes
+            || bank.len() < 48
+            || bank.len() != self.constant_bytes as usize
+        {
             return Err(EncodeError::Length);
         }
         for (dst, v) in bank
@@ -112,7 +125,8 @@ impl Grid {
         }
         bank[24..32].copy_from_slice(&SHARED_WINDOW.to_le_bytes());
         bank[32..40].copy_from_slice(&LOCAL_WINDOW.to_le_bytes());
-        bank[40..48].copy_from_slice(&0xfffdc0u64.to_le_bytes());
+        bank[40..44].copy_from_slice(&0xfffdc0u32.to_le_bytes());
+        bank[44..48].copy_from_slice(&dynamic.to_le_bytes());
         Ok(())
     }
 }
@@ -219,6 +233,18 @@ mod tests {
         assert_eq!(&q[36..38], &[0x9ea3e500, 0x0008745c]);
         g.constant2 = Some((0x100, 65537));
         assert!(g.descriptor(4, 1).is_err());
+    }
+    #[test]
+    fn shared_request_in_reused_bank() {
+        let mut g = captured();
+        g.shared_bytes = 1536 + 513;
+        let mut bank = vec![0xaa; g.constant_bytes as usize];
+        g.set_parameters_with_dynamic(&mut bank, 513).unwrap();
+        assert_eq!(&bank[40..48], &[0xc0, 0xfd, 0xff, 0, 1, 2, 0, 0]);
+        assert_eq!(bank[48], 0xaa);
+        assert!(g.set_parameters_with_dynamic(&mut bank, 2050).is_err());
+        g.set_parameters(&mut bank).unwrap();
+        assert_eq!(&bank[44..48], &[0; 4]);
     }
     #[test]
     fn shared_storage_fields() {

@@ -368,7 +368,7 @@ pub unsafe extern "C" fn cuLaunchKernel(
             let value = unsafe { std::slice::from_raw_parts(ptr, range.len()) };
             resident.bank[range.clone()].copy_from_slice(value);
         }
-        grid.set_parameters(&mut resident.bank)
+        grid.set_parameters_with_dynamic(&mut resident.bank, shared)
             .map_err(|_| INVALID)?;
         resident.buffer.write(0, &resident.bank).map_err(error)?;
         if session.scratch.is_none() {

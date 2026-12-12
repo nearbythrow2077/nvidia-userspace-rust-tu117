@@ -16,6 +16,13 @@ __global__ void exchange(int *out) {
     dynamic[i] = 7 * i;
     __syncthreads();
     out[i] = block[31 - i] + dynamic[i ^ 1];
+    if (i == 0) {
+        unsigned dyn, total;
+        asm volatile("mov.u32 %0, %%dynamic_smem_size;" : "=r"(dyn));
+        asm volatile("mov.u32 %0, %%total_smem_size;" : "=r"(total));
+        out[32] = dyn;
+        out[33] = total;
+    }
 }
 
 #define CHECK(call) do { \
@@ -27,7 +34,7 @@ __global__ void exchange(int *out) {
 } while (0)
 
 int main() {
-    int *device, result[32];
+    int *device, result[34];
     cudaFuncAttributes attrs;
     CHECK(cudaSetDevice(0));
     CHECK(cudaFuncGetAttributes(&attrs, exchange));
@@ -41,6 +48,9 @@ int main() {
         exchange<<<1, 32, bytes>>>(device);
         CHECK(cudaGetLastError());
         CHECK(cudaMemcpy(result, device, sizeof(result), cudaMemcpyDeviceToHost));
+        const unsigned total = (bytes + attrs.sharedSizeBytes + 255) & ~255u;
+        if (result[32] != (int)bytes || result[33] != (int)total) return 1;
+        std::printf("%d %d\n", result[32], result[33]);
         for (int i = 0; i < 32; ++i) {
             if (result[i] != 3 * (31 - i) + 7 * (i ^ 1)) return 1;
             std::printf("%d\n", result[i]);
