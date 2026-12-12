@@ -295,3 +295,16 @@ Framebuffer and BAR1 memory now use recovered RM controls. The original memory m
 REA 6.8.0 was acquired from the official `rea-agents` npm package and used locally through its CLI. GNU objdump supports these x86-64 inputs. The host had Node 22.23.3; REA ran successfully, but its declared minimum is 22.23.4. No Ghidra/Hopper decompilation was performed, and no automatic recovery of original source is claimed.
 
 Primary API references: [NVIDIA CUDA error handling](https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__ERROR.html), [NVIDIA NVML system queries](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlSystemQueries.html), and [REA](https://github.com/morluto/rea). Build-specific behavior comes from the locally recorded binaries and differential tests.
+
+### Dynamic CUDA runtime probes
+
+`python3 validation/verify_cuda_runtime.py --build-only` builds two small
+SM75 applications with nvcc and shared cudart. The 65-element vector add
+and 9×9 matrix multiply check every output against a CPU calculation. They
+exercise partial blocks and use only ordinary CUDA runtime calls.
+
+Once the driver and display checks pass and launch support is ready, omit
+`--build-only` for a time-bounded comparison with the installed driver.
+`--vendor-interop` selects a separate forwarded run. The runner records
+library opens and fails if the native case loads the vendor driver. Neither
+sample has passed live acceptance yet.
