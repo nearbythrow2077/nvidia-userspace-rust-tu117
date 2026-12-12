@@ -44,7 +44,7 @@ The loader test compares returned addresses with the expected symbol in
 each library, including the legacy and five-argument cuGetProcAddress ABIs.
 It also invokes cuDriverGetVersion through a resolved pointer and checks
 the owning file by device and inode. The [differential probe](../../validation/verify_cuda_lookup.py)
-passed 2490 comparisons against 595.112.07, including optional query output,
+passed 2526 comparisons against 595.112.07, including optional query output,
 invalid flags, out-of-range versions, missing names and output-slot changes.
 
 The native resolver exposes only implemented signatures. For example,
