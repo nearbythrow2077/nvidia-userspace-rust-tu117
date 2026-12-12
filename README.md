@@ -201,7 +201,7 @@ The offline SM75 path is available as `ptx::assemble_sm75` with an explicitly se
 ### Experimental TU117 allocations
 
 `Context::allocate` requests CPU-visible device or pinned host memory and
-registers an external GPU mapping with UVM. Live C1 acceptance is pending.
+registers an external GPU mapping with UVM. The one-byte and 128-pair C1 mapping tests passed on TU117 with 595.112.07.
 See [the memory evidence and guarded test command](evidence/cuda/memory.md).
 These Rust buffers do not expose CUDA memory ABI symbols.
 
@@ -306,5 +306,6 @@ exercise partial blocks and use only ordinary CUDA runtime calls.
 Once the driver and display checks pass and launch support is ready, omit
 `--build-only` for a time-bounded comparison with the installed driver.
 `--vendor-interop` selects a separate forwarded run. The runner records
-library opens and fails if the native case loads the vendor driver. Neither
-sample has passed live acceptance yet.
+library opens and fails if the native case loads the vendor driver. Both
+samples matched the vendor using the optional bridge on TU117. Native
+launch support remains pending.
