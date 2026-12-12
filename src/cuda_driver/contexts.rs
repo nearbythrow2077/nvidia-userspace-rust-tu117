@@ -17,13 +17,32 @@ fn with_state(call: impl FnOnce(&mut Registry) -> Result<()>) -> i32 {
     if DEVICE.get().is_none() {
         return NOT_INITIALIZED;
     }
-    status(STATE.with(|state| call(&mut *state.try_borrow_mut().map_err(|_| BAD_CONTEXT)?)))
+    // Cudart's exit handler can run after Rust TLS destruction.
+    STATE
+        .try_with(|state| {
+            status((|| {
+                let mut state = state.try_borrow_mut().map_err(|_| BAD_CONTEXT)?;
+                call(&mut state)
+            })())
+        })
+        .unwrap_or(4) // CUDA_ERROR_DEINITIALIZED
 }
 
 pub(super) fn current(call: impl FnOnce(&mut Session) -> Result<()>) -> i32 {
     with_state(|s| {
         let id = s.stack.last().ok_or(BAD_CONTEXT)?;
         call(s.sessions.get_mut(id).ok_or(BAD_CONTEXT)?)
+    })
+}
+
+pub(super) fn by_handle(id: usize, call: impl FnOnce(usize, &mut Session) -> Result<()>) -> i32 {
+    with_state(|s| {
+        let id = if id == 0 {
+            *s.stack.last().ok_or(BAD_CONTEXT)?
+        } else {
+            id
+        };
+        call(id, s.sessions.get_mut(&id).ok_or(BAD_CONTEXT)?)
     })
 }
 
@@ -41,7 +60,9 @@ impl Registry {
                 device: BTreeMap::new(),
                 host: BTreeMap::new(),
                 modules: BTreeMap::new(),
+                libraries: BTreeMap::new(),
                 scratch: None,
+                storage: BTreeMap::new(),
             },
         );
         Ok(id)

@@ -205,6 +205,13 @@ fn tu117_limit(attribute: i32) -> Option<i32> {
         120 => 0,         // CLUSTER_LAUNCH
         121 => 1,         // DEFERRED_MAPPING_CUDA_ARRAY_SUPPORTED
         122 => 1,         // CAN_USE_64_BIT_STREAM_MEM_OPS
+        123 => 1,         // CAN_USE_STREAM_WAIT_VALUE_NOR
+        124 => 0,         // DMA_BUF_SUPPORTED
+        125 => 1,         // IPC_EVENT_SUPPORTED
+        126 => 1,         // MEM_SYNC_DOMAIN_COUNT
+        127 => 0,         // TENSOR_MAP_ACCESS_SUPPORTED
+        128 => 1,         // measured on 595.112.07
+        129 => 0,         // UNIFIED_FUNCTION_POINTERS
         _ => return None,
     })
 }

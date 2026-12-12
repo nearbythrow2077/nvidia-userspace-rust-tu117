@@ -6,6 +6,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = Path("/usr/lib/x86_64-linux-gnu/libcuda.so.595.112.07")
 CASES = {
+    "cuLibraryLoadData": 12000,
+    "cuLibraryGetModule": 12000,
+    "cuLibraryUnload": 12000,
+    "cuModuleGetLoadingMode": 11070,
+    "cuGetExportTable": 3000,
     "cuDevicePrimaryCtxRetain": 7000,
     "cuDevicePrimaryCtxRelease": 7000,
     "cuDevicePrimaryCtxRelease_v2": 11000,

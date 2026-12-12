@@ -5,6 +5,7 @@ use contexts::*;
 mod device;
 mod lookup;
 mod module;
+mod tables;
 use crate::cuda_context::{
     Allocation, Context, ContextDevice, ContextError, CopyQueue, MemoryKind,
 };
@@ -32,7 +33,9 @@ struct Session {
     device: BTreeMap<u64, RefCell<Buffer>>,
     host: BTreeMap<usize, u64>,
     modules: BTreeMap<usize, module::Module>,
+    libraries: BTreeMap<usize, usize>,
     scratch: Option<Buffer>,
+    storage: BTreeMap<usize, tables::Entry>,
 }
 
 fn status(result: Result<()>) -> i32 {
