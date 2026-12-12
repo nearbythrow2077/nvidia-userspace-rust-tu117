@@ -15,7 +15,7 @@ def run(program, driver, op, pattern, trace):
     env = dict(os.environ, LD_LIBRARY_PATH=str(driver.parent), GGML_NO_BACKTRACE="1", GGML_CUDA_DISABLE_GRAPHS="1")
     env.pop("LD_PRELOAD", None)
     output = checked(["strace", "-f", "-s", "512", "-e", "trace=openat", "-o", trace,
-                      program, "test", "-b", "CUDA0", "-o", op, "-p", pattern], env=env)
+                      program, "test", "-b", "CUDA0", "-o", op, "-p", pattern], env=env, hard_limit="5m")
     loaded = {Path(p).resolve() for p in re.findall(
         r'openat\([^,]+, "(/[^"]*/libcuda\.so[^"]*)", .*?\)\s+= \d+', trace.read_text())}
     if loaded != {driver.resolve()}:
@@ -26,7 +26,8 @@ def run(program, driver, op, pattern, trace):
     if (not cases or b"Backend CUDA0: OK" not in clean or len(total) != 1
             or any(int(n) != len(cases) for n in total[0])):
         raise SystemExit(f"Missing or inconsistent CUDA0 results for {driver}: {clean[-500:]!r}")
-    return cases
+    skipped = [line.strip() for line in clean.splitlines() if b"not supported [CUDA0]" in line]
+    return cases, skipped
 
 
 def main():
@@ -47,9 +48,10 @@ def main():
     actual = run(program, native, args.op, args.pattern, out / "rust.trace")
     if actual != expected:
         raise SystemExit("CUDA0 case lists differ")
-    data = b"\n".join(actual) + b"\n"
+    cases, skipped = actual
+    data = b"\n".join(cases) + b"\n"
     (out / "cases.txt").write_bytes(data)
-    print(f"CUDA0 matched {len(actual)} cases, SHA-256 {hashlib.sha256(data).hexdigest()}")
+    print(f"CUDA0 matched {len(cases)} cases, {len(skipped)} unsupported, SHA-256 {hashlib.sha256(data).hexdigest()}")
 
 
 if __name__ == "__main__":

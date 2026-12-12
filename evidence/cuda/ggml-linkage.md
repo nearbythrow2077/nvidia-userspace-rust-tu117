@@ -31,8 +31,8 @@ the Rust ELF and the bridge pointer belonged to NVIDIA's ELF. See the
 
 Linux 7.0.0-44-generic, TU117, NVIDIA 595.112.07, Intel display.
 Kernel execution in every successful workload below went through NVIDIA.
-The [native runtime samples](tables.md) now pass separately. No native
-ggml throughput measurement is available. No GPU hang or crash was observed.
+The [native runtime samples](tables.md) now pass separately. See the [native results](#native-full-offload-on-tu117) below for a separate
+throughput comparison. The forwarded run had no GPU hang or crash.
 
 Both shared-cudart samples, vectorAdd and matrixMul, matched NVIDIA in the
 [bridge test](../../validation/verify_cuda_runtime.py). The CUDA0 ADD
@@ -188,3 +188,37 @@ SHA-256 Evidence IDs in table order are
 `ev_805bbe4897e50227814982ba03bacd12e74871982e2fad21516dfb64d009377f`,
 `ev_1e71be00a9bb3c22aa2b63fe5395cccc6ccd983d51cff7e3f50aad2dc62d3583`
 and `ev_61aa8bbaf5e4e197692407ecb44c71aabb5ca6f3d4cb6ed99a24f459442253f6`.
+
+## Native backend coverage
+
+Two disjoint filters passed with the same ordered success and unsupported
+lists on NVIDIA and Rust. Each process opened only the requested driver.
+The hashes below cover the ordered successful case lines in `cases.txt`.
+
+| Selection | Passed | Unsupported by ggml | SHA-256 Evidence ID |
+|---|---:|---:|---|
+| [52 operations](../../validation/cuda/ggml-ops.txt) including all GET_ROWS | 1,611 | 48 | `ev_74b2827c870d2756a0f801ed1ebc9e10f24214fc107b167c7fef34605b138bfe` |
+| ADD except IQ4_NL and IQ4_XS at n=128 | 178 | 6 | `ev_4097b17163842b64952187a2262a9e3f143acd08e82ba412084a4d93758f0106` |
+
+```sh
+bin="$HOME/Projects/llama.cpp/build/bin"
+ops=$(sed 's/^/^/;s/$/$/' validation/cuda/ggml-ops.txt | paste -sd '|')
+python3 validation/verify_cuda_ggml.py --bin-dir "$bin" --op "$ops" \
+    --pattern '.*' --outdir "target/groups-$(date +%s)"
+python3 validation/verify_cuda_ggml.py --bin-dir "$bin" --op '^ADD$' \
+    --pattern '^(?!type=iq4_(nl|xs),n=128,)' --outdir "target/add-$(date +%s)"
+```
+
+The unfiltered native run on Linux 7.0.0-44-generic printed 1,419 OK
+lines and no allocation failures before ggml aborted on a MUL_MAT
+returning unsupported (exit 134, local log SHA-256 Evidence ID
+`ev_d1d4f2e5c5dfb6c5a689ac24caacd5b3cac9ed5d392ff902bbb24a7618b33785`).
+The next case after the last GET_ROWS line in the full reference log was
+`ADD(type=iq4_nl,n=128,m=64)`. Tracing that case individually recorded
+function attribute 8 set to 57,856 bytes and a 1×1×1 grid of 32×8×1
+threads requesting that much dynamic shared memory (local trace SHA-256
+Evidence ID `ev_080f7228879e9e2e9ff778a71b2a7fdaf886c5e6cb5b0e52e810e1063cb87bfb`).
+The [launch guard](compute.md#opt-in-shared-memory-incident) refused it
+before GPU submission. No new Xid was recorded. The second IQ4 shape
+was excluded from the filtered run as a precaution. The filtered counts
+overlap the unfiltered run and must not be added to it.
