@@ -10,6 +10,7 @@ const INVALID_HANDLE: i32 = 400;
 
 pub(super) struct Module {
     image: Vec<u8>,
+    globals: Option<Buffer>,
     functions: BTreeMap<usize, Function>,
 }
 
@@ -58,7 +59,11 @@ impl Module {
                 )
             })
             .collect();
-        Ok(Self { image, functions })
+        Ok(Self {
+            image,
+            functions,
+            globals: None,
+        })
     }
 }
 
@@ -120,13 +125,13 @@ pub unsafe extern "C" fn cuModuleGetFunction(
 fn lookup_function(
     modules: &mut BTreeMap<usize, Module>,
     function: *mut c_void,
-) -> Result<(&[u8], &mut Function)> {
+) -> Result<(&[u8], &mut Function, &mut Option<Buffer>)> {
     modules
         .values_mut()
         .find_map(|m| {
             m.functions
                 .get_mut(&(function as usize))
-                .map(|f| (m.image.as_slice(), f))
+                .map(|f| (m.image.as_slice(), f, &mut m.globals))
         })
         .ok_or(INVALID_HANDLE)
 }
@@ -134,7 +139,7 @@ fn lookup_function(
 #[unsafe(no_mangle)]
 pub extern "C" fn cuFuncSetAttribute(function: *mut c_void, attr: i32, value: i32) -> i32 {
     current(|session| {
-        let (image, entry) = lookup_function(&mut session.modules, function)?;
+        let (image, entry, _) = lookup_function(&mut session.modules, function)?;
         if attr != 8 {
             return Err(UNSUPPORTED);
         }
@@ -158,7 +163,7 @@ pub unsafe extern "C" fn cuFuncGetAttribute(
         if out.is_null() {
             return Err(INVALID);
         }
-        let (image, entry) = lookup_function(&mut session.modules, function)?;
+        let (image, entry, _) = lookup_function(&mut session.modules, function)?;
         let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
         let regs = i32::from(kernel.registers);
         let value = match attr {
@@ -213,7 +218,7 @@ pub unsafe extern "C" fn cuLaunchKernel(
         if params.is_null() {
             return Err(INVALID);
         }
-        let (image, entry) = lookup_function(&mut session.modules, function)?;
+        let (image, entry, storage) = lookup_function(&mut session.modules, function)?;
         let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| INVALID_IMAGE)?;
         let threads = bx
             .checked_mul(by)
@@ -265,7 +270,25 @@ pub unsafe extern "C" fn cuLaunchKernel(
             if !kernel.constant2.is_empty() {
                 buffer.write(65536, kernel.constant2).map_err(error)?;
             }
-            buffer.write(code, kernel.text).map_err(error)?;
+            if let Some(globals) = &kernel.globals {
+                // All functions in one module address the same initialized data.
+                if storage.is_none() {
+                    let mut allocation = session
+                        .context
+                        .allocate_shared(MemoryKind::Device, globals.data.len())
+                        .map_err(error)?;
+                    allocation.write(0, globals.data).map_err(error)?;
+                    *storage = Some(allocation);
+                }
+                let address = storage.as_ref().ok_or(INVALID_IMAGE)?.gpu_address();
+                let mut program = kernel.text.to_vec();
+                globals
+                    .relocate(&mut program, address)
+                    .map_err(|_| INVALID_IMAGE)?;
+                buffer.write(code, &program).map_err(error)?;
+            } else {
+                buffer.write(code, kernel.text).map_err(error)?;
+            }
             entry.resident = Some(buffer);
         }
         let buffer = entry.resident.as_mut().ok_or(INVALID_HANDLE)?;
