@@ -4,6 +4,7 @@
 //! provides only its listed exports, not a complete graphics or compute driver.
 //! Evidence and differential validators accompany each reconstructed component.
 
+pub mod cubin;
 pub mod cuda;
 pub mod cuda_context;
 pub mod linux_backend;
