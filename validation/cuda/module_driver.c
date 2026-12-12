@@ -37,6 +37,18 @@ int main(int argc, char **argv) {
         }
         putchar('\n');
         CUfunction_attribute key = CU_FUNC_ATTRIBUTE_MAX_DYNAMIC_SHARED_SIZE_BYTES;
+        int blocks[] = {1, 32, 65, 128, 256, 384, 512, 1024, 1025};
+        int shared[] = {0, 4097, 16384, 21845, 49152, 49153};
+        for (unsigned k = 0; k < sizeof(blocks)/sizeof(blocks[0]); k++) {
+            for (unsigned j = 0; j < sizeof(shared)/sizeof(shared[0]); j++) {
+                int count, with_flags;
+                CHECK(cuOccupancyMaxActiveBlocksPerMultiprocessor(&count, fn, blocks[k], shared[j]));
+                CHECK(cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(
+                    &with_flags, fn, blocks[k], shared[j], CU_OCCUPANCY_DISABLE_CACHING_OVERRIDE));
+                if (count != with_flags) return 1;
+                printf("occupancy %d %d %d\n", blocks[k], shared[j], count);
+            }
+        }
         int sizes[] = {-1, 0, 128, 49152, 65536, 65537};
         for (unsigned j = 0; j < sizeof(sizes)/sizeof(sizes[0]); ++j) {
             int current = -1;

@@ -48,7 +48,9 @@ def probe(path):
     mode = ct.c_int()
     call("cuModuleGetLoadingMode", ct.byref(mode))
     result["loading_mode"] = mode.value
-    for raw, size in [("6bd5fb6c5bf4e74a8987d93912fd9df9", 104),
+    slots = {}
+    for raw, size in [("21318c60971432488ca641ff7324c8f2", 760),
+                      ("6bd5fb6c5bf4e74a8987d93912fd9df9", 104),
                       ("a094798c2e742e7493f20800200c0a66", 56),
                       ("42d85a8123f6cb478298f6e78a3aecdc", 24),
                       ("c693336e1121df11a8c368f355d89593", None),
@@ -58,6 +60,10 @@ def probe(path):
         table = ct.cast(ptr, ct.POINTER(ct.c_size_t))
         if not table or not table[0] or (size and table[0] != size):
             raise SystemExit(f"Unexpected table for {raw}")
+        if raw.startswith("42d85"):
+            slots["current"] = ct.CFUNCTYPE(ct.c_int, ct.POINTER(ct.c_void_p))(table[2])
+        if size == 760:
+            slots["id"] = ct.CFUNCTYPE(ct.c_int, ct.c_void_p, ct.POINTER(ct.c_uint64))(table[4])
         if size == 56:
             for slot in (2, 6):
                 array, count = ct.c_void_p(), ct.c_size_t()
@@ -70,6 +76,15 @@ def probe(path):
 
     def record():
         call("cuCtxGetCurrent", ct.byref(active))
+        private = ct.c_void_p()
+        if slots["current"](ct.byref(private)) or active.value != private.value:
+            raise SystemExit("Current context slot mismatch")
+        if active.value:
+            public_id, table_id = ct.c_uint64(), ct.c_uint64()
+            call("cuCtxGetId", active, ct.byref(public_id))
+            if slots["id"](active, ct.byref(table_id)) or public_id.value != table_id.value:
+                raise SystemExit("Context ID slot mismatch")
+            result.setdefault("context_ids", []).append(public_id.value)
         current.append("empty" if not active.value else "primary" if active.value == first.value else "other")
 
     record()

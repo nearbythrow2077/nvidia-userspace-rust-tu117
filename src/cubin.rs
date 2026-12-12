@@ -1,4 +1,4 @@
-//! Bounded ELF64 reader for simple SM75 ptxas kernels with scalar parameters.
+//! Bounded ELF64 reader for SM70/SM75 ptxas kernels with scalar parameters.
 //! Handles paired SM75 UMOV relocations into initialized global storage.
 
 use std::ops::Range;
@@ -61,7 +61,7 @@ impl<'a> Elf<'a> {
         {
             return Err(Error::InvalidElf);
         }
-        if word(data, 48)? & 0xff != 75 {
+        if !matches!(word(data, 48)? & 0xff, 70 | 75) {
             return Err(Error::Unsupported);
         }
         let sections = region(data, offset(data, 40)?, half(data, 60)? * 64)?;
@@ -178,7 +178,7 @@ pub fn global<'a>(image: &'a [u8], name: &[u8]) -> Result<(&'a [u8], Range<usize
     Err(Error::MissingSection)
 }
 
-/// Index the text sections of one SM75 image. Kernel dependencies and
+/// Index the text sections of a compatible image. Kernel dependencies and
 /// parameter records are validated separately for each selected entry.
 pub fn entries(data: &[u8]) -> Result<Vec<&str>> {
     let elf = Elf::parse(data)?;
@@ -249,7 +249,7 @@ pub struct Kernel<'a> {
 }
 
 impl<'a> Kernel<'a> {
-    /// Parse the SM75 entry's code and constant-bank parameter layout.
+    /// Parse the entry's code and constant-bank parameter layout.
     pub fn parse(data: &'a [u8], entry: &str) -> Result<Self> {
         let elf = Elf::parse(data)?;
         let (index, flags, text) = elf.section(&format!(".text.{entry}"), 1)?;
@@ -448,8 +448,9 @@ fn unpack(input: &[u8], expected: usize) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Select the SM75 ELF from a CUDA 12 fatbinary, skipping PTX and other targets.
+/// Prefer native SM75 code, then the compatible SM70 record in CUDA 12 cuBLAS.
 pub fn sm75_image(mut records: &[u8]) -> Result<Vec<u8>> {
+    let mut fallback = None;
     while !records.is_empty() {
         let kind = half(records, 0)?;
         let header = word(records, 4)? as usize;
@@ -458,20 +459,31 @@ pub fn sm75_image(mut records: &[u8]) -> Result<Vec<u8>> {
             return Err(Error::InvalidElf);
         }
         let body = region(records, header, padded)?;
-        if kind == 2 && word(records, 28)? == 75 && body.starts_with(b"\x7fELF") {
-            return Ok(body.to_vec());
-        }
-        if kind == 2 && header >= 64 && word(records, 28)? == 75 && word(records, 40)? & 0x2000 != 0
-        {
-            let stored = word(records, 16)? as usize;
-            let expanded = offset(records, 56)?;
-            let image = unpack(region(body, 0, stored)?, expanded)?;
-            Elf::parse(&image)?;
-            return Ok(image);
+        let target = word(records, 28)?;
+        if kind == 2 && matches!(target, 70 | 75) {
+            let record = (&records[..header], body);
+            if target == 75 {
+                return decode_record(record);
+            }
+            fallback.get_or_insert(record);
         }
         records = &records[header + padded..];
     }
-    Err(Error::Unsupported)
+    decode_record(fallback.ok_or(Error::Unsupported)?)
+}
+
+fn decode_record((header, body): (&[u8], &[u8])) -> Result<Vec<u8>> {
+    let image = if header.len() >= 64 && word(header, 40)? & 0x2000 != 0 {
+        let stored = word(header, 16)? as usize;
+        let expanded = offset(header, 56)?;
+        unpack(region(body, 0, stored)?, expanded)?
+    } else {
+        body.to_vec()
+    };
+    if !image.starts_with(b"\x7fELF") || word(&image, 48)? & 0xff != word(header, 28)? {
+        return Err(Error::InvalidElf);
+    }
+    Ok(image)
 }
 
 #[cfg(test)]
@@ -549,19 +561,23 @@ mod tests {
 
     #[test]
     fn fatbin_records() {
-        let mut data = [0u8; 80];
-        for (i, arch) in [(0, 70), (40, 75)] {
+        let mut data = [0u8; 176];
+        for (i, arch) in [(0, 70), (88, 75)] {
             data[i] = 2;
             data[i + 4] = 32;
-            data[i + 8] = 8;
+            data[i + 8] = 56;
             data[i + 28] = arch;
             data[i + 32..i + 36].copy_from_slice(b"\x7fELF");
+            data[i + 80] = arch;
         }
-        assert_eq!(sm75_image(&data), Ok(data[72..].to_vec()));
-        for i in 0..data.len() {
+        assert_eq!(sm75_image(&data), Ok(data[120..].to_vec()));
+        assert_eq!(sm75_image(&data[..88]), Ok(data[32..88].to_vec()));
+        for i in (0..88).chain(89..data.len()) {
             assert!(sm75_image(&data[..i]).is_err());
         }
-        data[40 + 4] = 0;
+        data[168] = 80;
+        assert!(sm75_image(&data).is_err());
+        data[88 + 4] = 0;
         assert!(sm75_image(&data).is_err());
     }
 

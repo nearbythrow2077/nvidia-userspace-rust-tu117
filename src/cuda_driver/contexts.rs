@@ -52,9 +52,11 @@ impl Registry {
         let ctx = Rc::new(connection.create_copy_context().map_err(error)?);
         let queue = RefCell::new(ctx.copy_queue_shared().map_err(error)?);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         self.sessions.insert(
             id,
             Session {
+                context_id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
                 context: ctx,
                 queue,
                 device: BTreeMap::new(),
@@ -228,4 +230,16 @@ pub extern "C" fn cuDevicePrimaryCtxRelease(device: i32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn cuDevicePrimaryCtxRelease_v2(device: i32) -> i32 {
     cuDevicePrimaryCtxRelease(device)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuCtxGetId(handle: Handle, output: *mut u64) -> i32 {
+    by_handle(handle as usize, |_, session| {
+        if output.is_null() {
+            return Err(INVALID);
+        }
+        // SAFETY: the caller supplies storage for an unsigned long long.
+        unsafe { output.write(session.context_id) };
+        Ok(())
+    })
 }

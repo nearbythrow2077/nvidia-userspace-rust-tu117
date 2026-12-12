@@ -219,15 +219,9 @@ pub unsafe extern "C" fn cuFuncGetAttribute(
         let value = match attr {
             // Supported simple, unlinked TU117 kernels use bank zero and
             // have no private frame or clusters.
-            0 => match kernel.max_threads {
-                Some(limit) => limit as i32,
-                // TU117 limits block size in groups of four warps.
-                // The unbounded ggml matrix-vector variants cover these bands.
-                None if (1..=64).contains(&regs) => 1024,
-                None if (65..=72).contains(&regs) => 896,
-                None if (73..=80).contains(&regs) => 768,
-                None => return Err(UNSUPPORTED),
-            },
+            0 => kernel
+                .max_threads
+                .unwrap_or(32 * resident_warps(kernel.registers)?) as i32,
             1 => kernel.shared_bytes as i32,
             2..=3 => 0,
             4 => regs,
@@ -469,4 +463,55 @@ pub extern "C" fn cuLibraryUnload(library: *mut c_void) -> i32 {
         s.modules.remove(&id).ok_or(INVALID_HANDLE)?;
         Ok(())
     })
+}
+
+// TU117 has four register partitions, 32 resident warps and at most
+// 16 blocks per SM. Register allocation is in 256-register warp units.
+fn resident_warps(registers: u8) -> Result<u32> {
+    let per_warp = (32 * u32::from(registers)).next_multiple_of(256);
+    Ok((4 * 16384u32.checked_div(per_warp).ok_or(INVALID_IMAGE)?).min(32))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(
+    out: *mut i32,
+    function: *mut c_void,
+    block: i32,
+    dynamic: usize,
+    flags: u32,
+) -> i32 {
+    current(|session| {
+        if out.is_null() || block <= 0 || flags > 1 {
+            return Err(INVALID);
+        }
+        let (image, entry, _) = lookup_function(&mut session.modules, function)?;
+        let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
+        let limit = entry.dynamic_limit.unwrap_or(49152 - kernel.shared_bytes);
+        let count = if dynamic > limit as usize {
+            0
+        } else {
+            let shared = (kernel.shared_bytes + dynamic as u32).next_multiple_of(256);
+            let warps = (block as u32).div_ceil(32);
+            let blocks = resident_warps(kernel.registers)? / warps;
+            blocks
+                .min(16)
+                .min(65536u32.checked_div(shared).unwrap_or(16))
+        };
+        // SAFETY: CUDA requires a writable block count slot.
+        unsafe { out.write(count as i32) };
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuOccupancyMaxActiveBlocksPerMultiprocessor(
+    out: *mut i32,
+    function: *mut c_void,
+    block: i32,
+    dynamic: usize,
+) -> i32 {
+    // SAFETY: the caller supplies the same output slot as the flags variant.
+    unsafe {
+        cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(out, function, block, dynamic, 0)
+    }
 }

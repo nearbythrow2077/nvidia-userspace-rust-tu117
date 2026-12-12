@@ -30,6 +30,7 @@ static DEVICE: OnceLock<ContextDevice> = OnceLock::new();
 static NEXT: AtomicUsize = AtomicUsize::new(0x1000);
 
 struct Session {
+    context_id: u64,
     context: Rc<Context>,
     queue: RefCell<CopyQueue<'static>>,
     device: BTreeMap<u64, RefCell<Buffer>>,
