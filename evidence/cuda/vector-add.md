@@ -24,3 +24,27 @@ helper and checks the argument overlay, truncations and architecture guard.
 This only prepares the parameter region. SASS also reads offsets 0 and 0x28.
 The launch state, local memory, QMD and GPU results remain unverified. Use
 the same cubin bytes in both drivers once submission is available.
+
+## Live vendor reference
+
+```sh
+python3 validation/verify_cuda_vector.py --outdir "target/vector-$(date +%s)"
+```
+
+The [vendor run](vector-reference.json) loaded that same cubin, launched three
+blocks of 32 threads and checked 65 floats against a CPU sum. Evidence ID
+`ev_ee494559b45af2642768316c83ce1dbadb6606bc0db69ca497d3ddb66db741a1`
+identifies the resulting 260 bytes. A second owned-process run read the
+first channel's PUT before and after the synchronized launch and dumped the
+new command entry from its CPU-mapped pushbuffer. The output hash matched.
+[Command trace](vector-launch.trace) evidence ID
+`ev_e16c6dfef1254b2c5a821cacb4e835cc55ee6225a5ab201037b5e0b123f74b25`
+is its SHA-256.
+
+PUT advanced from 107 to 108. The 212-word entry contains a 0x160-byte
+constant upload beginning with block and grid dimensions, then a 0x1c-byte
+upload containing the three device pointers and count at offset 0x160.
+The trace also contains the 0x204220c6 packet. Its descriptor and the
+surrounding process-specific addresses must be decoded before native launch.
+Do not replay captured addresses. The optional `--native-dir target/cuda`
+comparison requires a native module loader and kernel launch implementation.
