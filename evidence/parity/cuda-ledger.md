@@ -2,9 +2,9 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. 3 NATIVE, 11 FORWARDED, 724 MISSING.
+738 dynamic definitions including debugger data. 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
-NATIVE covers the CPU metadata cases in [verify_cuda.py](../../validation/verify_cuda.py). FORWARDED requires the optional `vendor-interop` build and is absent by default. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
+NATIVE covers the CPU metadata cases in [verify_cuda.py](../../validation/verify_cuda.py). FORWARDED requires the optional `vendor-interop` build and is absent by default. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
 Regenerate with `python3 tools/cuda_ledger.py` after the two release builds described in the [README](../../README.md). The kind column uses GNU nm notation.
 
@@ -81,7 +81,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuDeviceCanAccessPeer` | T | MISSING |
 | `cuDeviceComputeCapability` | T | MISSING |
 | `cuDeviceGet` | T | FORWARDED |
-| `cuDeviceGetAttribute` | T | MISSING |
+| `cuDeviceGetAttribute` | T | FORWARDED |
 | `cuDeviceGetByPCIBusId` | T | MISSING |
 | `cuDeviceGetCount` | T | MISSING |
 | `cuDeviceGetDefaultMemPool` | T | MISSING |
@@ -171,9 +171,9 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuGLUnregisterBufferObject` | T | MISSING |
 | `cuGetErrorName` | T | NATIVE |
 | `cuGetErrorString` | T | NATIVE |
-| `cuGetExportTable` | T | MISSING |
-| `cuGetProcAddress` | T | MISSING |
-| `cuGetProcAddress_v2` | T | MISSING |
+| `cuGetExportTable` | T | FORWARDED |
+| `cuGetProcAddress` | T | FORWARDED |
+| `cuGetProcAddress_v2` | T | FORWARDED |
 | `cuGraphAddBatchMemOpNode` | T | MISSING |
 | `cuGraphAddChildGraphNode` | T | MISSING |
 | `cuGraphAddDependencies` | T | MISSING |
@@ -350,8 +350,8 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuLogsDumpToMemory` | T | MISSING |
 | `cuLogsRegisterCallback` | T | MISSING |
 | `cuLogsUnregisterCallback` | T | MISSING |
-| `cuMemAddressFree` | T | MISSING |
-| `cuMemAddressReserve` | T | MISSING |
+| `cuMemAddressFree` | T | FORWARDED |
+| `cuMemAddressReserve` | T | FORWARDED |
 | `cuMemAdvise` | T | MISSING |
 | `cuMemAdvise_v2` | T | MISSING |
 | `cuMemAlloc` | T | MISSING |
@@ -367,7 +367,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMemAlloc_v2` | T | MISSING |
 | `cuMemBatchDecompressAsync` | T | MISSING |
 | `cuMemBatchDecompressAsync_ptsz` | T | MISSING |
-| `cuMemCreate` | T | MISSING |
+| `cuMemCreate` | T | FORWARDED |
 | `cuMemDiscardAndPrefetchBatchAsync` | T | MISSING |
 | `cuMemDiscardAndPrefetchBatchAsync_ptsz` | T | MISSING |
 | `cuMemDiscardBatchAsync` | T | MISSING |
@@ -381,7 +381,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMemGetAccess` | T | MISSING |
 | `cuMemGetAddressRange` | T | MISSING |
 | `cuMemGetAddressRange_v2` | T | MISSING |
-| `cuMemGetAllocationGranularity` | T | MISSING |
+| `cuMemGetAllocationGranularity` | T | FORWARDED |
 | `cuMemGetAllocationPropertiesFromHandle` | T | MISSING |
 | `cuMemGetAttribute` | T | MISSING |
 | `cuMemGetAttribute_v2` | T | MISSING |
@@ -398,7 +398,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMemHostRegister_v2` | T | MISSING |
 | `cuMemHostUnregister` | T | MISSING |
 | `cuMemImportFromShareableHandle` | T | MISSING |
-| `cuMemMap` | T | MISSING |
+| `cuMemMap` | T | FORWARDED |
 | `cuMemMapArrayAsync` | T | MISSING |
 | `cuMemMapArrayAsync_ptsz` | T | MISSING |
 | `cuMemPoolCreate` | T | MISSING |
@@ -420,11 +420,11 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMemPrefetchBatchAsync_ptsz` | T | MISSING |
 | `cuMemRangeGetAttribute` | T | MISSING |
 | `cuMemRangeGetAttributes` | T | MISSING |
-| `cuMemRelease` | T | MISSING |
+| `cuMemRelease` | T | FORWARDED |
 | `cuMemRetainAllocationHandle` | T | MISSING |
-| `cuMemSetAccess` | T | MISSING |
+| `cuMemSetAccess` | T | FORWARDED |
 | `cuMemSetMemPool` | T | MISSING |
-| `cuMemUnmap` | T | MISSING |
+| `cuMemUnmap` | T | FORWARDED |
 | `cuMemcpy` | T | MISSING |
 | `cuMemcpy2D` | T | MISSING |
 | `cuMemcpy2DAsync` | T | MISSING |

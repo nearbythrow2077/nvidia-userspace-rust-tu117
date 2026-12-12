@@ -222,6 +222,13 @@ checks the library selected by the loader on each run, compares its output,
 and runs the complete CPU-only CUDA metadata comparison on the scratch build.
 Do not install this file or export the path in your shell profile.
 
+For temporary interoperability only, `tools/build_cuda.sh --vendor-interop`
+writes a separate `target/cuda-interop/libcuda.so.1`. It opens the absolute
+595.112.07 vendor path to avoid looking up its own SONAME. The loader test
+checks that a procedure returned through this bridge belongs to the vendor
+library. Work reached through procedure or table lookup is vendor execution.
+See [the ggml-cuda linkage check](evidence/cuda/ggml-linkage.md).
+
 
 The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds
 with the installed amd64 libcuda 595.112.07. To check it and repeat the

@@ -11,6 +11,10 @@ NATIVE = {"cuDriverGetVersion", "cuGetErrorName", "cuGetErrorString"}
 FORWARDED = {
     "cuInit", "cuDeviceGet", "cuCtxCreate_v2", "cuCtxDestroy_v2",
     "cuModuleLoadDataEx", "cuModuleGetFunction", "cuModuleUnload",
+    "cuDeviceGetAttribute", "cuMemAddressReserve", "cuMemAddressFree",
+    "cuMemCreate", "cuMemRelease", "cuMemMap", "cuMemUnmap", "cuMemSetAccess",
+    "cuMemGetAllocationGranularity", "cuGetProcAddress", "cuGetProcAddress_v2",
+    "cuGetExportTable",
     "cuLinkCreate_v2", "cuLinkAddData_v2", "cuLinkComplete", "cuLinkDestroy",
 }
 
@@ -46,6 +50,7 @@ def main():
         f"{len(oracle.keys() - NATIVE - FORWARDED)} MISSING.", "",
         "NATIVE covers the CPU metadata cases in [verify_cuda.py](../../validation/verify_cuda.py). "
         "FORWARDED requires the optional `vendor-interop` build and is absent by default. "
+        "Calls through vendor-returned function pointers and tables also run in the vendor driver. "
         "MISSING includes internal Rust work without a validated CUDA ABI. "
         "The table excludes runtime lookup tables and hidden symbols.", "",
         "Regenerate with `python3 tools/cuda_ledger.py` after the two release builds "
