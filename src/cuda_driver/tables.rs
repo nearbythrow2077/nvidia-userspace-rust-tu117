@@ -83,6 +83,8 @@ pub unsafe extern "C" fn cuGetExportTable(out: *mut *const usize, id: *const [u8
                 let mut table = [0; 95];
                 table[0] = 760;
                 table[4] = cuCtxGetId as *const () as usize;
+                table[39] = streams::stream_id as *const () as usize;
+                table[51] = streams::resolve_stream as *const () as usize;
                 table
             })
             .as_ptr()

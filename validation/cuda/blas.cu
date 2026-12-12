@@ -36,5 +36,29 @@ int main() {
     CHECK(cudaFree(a));
     CHECK(cudaFree(b));
     CHECK(cudaFree(c));
+    // Reproduce the transposed 4 x 64 x 384 product from DSV4_HC_POST.
+    constexpr int m = 4, n = 64, k = 384;
+    float left[m*k], right[n*k], product[m*n];
+    for (int i = 0; i < m*k; ++i) left[i] = i % 17 - 8;
+    for (int i = 0; i < n*k; ++i) right[i] = i % 13 - 6;
+    CHECK(cudaMalloc(&a, sizeof(left)));
+    CHECK(cudaMalloc(&b, sizeof(right)));
+    CHECK(cudaMalloc(&c, sizeof(product)));
+    CHECK(cudaMemcpy(a, left, sizeof(left), cudaMemcpyHostToDevice));
+    CHECK(cudaMemcpy(b, right, sizeof(right), cudaMemcpyHostToDevice));
+    CHECK(cublasSgemm(handle, CUBLAS_OP_T, CUBLAS_OP_N, m, n, k,
+                      &alpha, a, k, b, k, &beta, c, m));
+    CHECK(cudaMemcpy(product, c, sizeof(product), cudaMemcpyDeviceToHost));
+    for (int col = 0; col < n; ++col) {
+        for (int row = 0; row < m; ++row) {
+            float sum = 0;
+            for (int j = 0; j < k; ++j) sum += left[row*k+j] * right[col*k+j];
+            if (product[col*m+row] != sum) return 1;
+            std::printf("%.0f\n", product[col*m+row]);
+        }
+    }
+    CHECK(cudaFree(a));
+    CHECK(cudaFree(b));
+    CHECK(cudaFree(c));
     CHECK(cublasDestroy(handle));
 }

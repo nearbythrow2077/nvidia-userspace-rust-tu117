@@ -27,6 +27,17 @@ int main(void) {
     if (!available || available > heap || heap != total) return 1;
     CHECK(cuStreamCreate(&a, CU_STREAM_NON_BLOCKING));
     CHECK(cuStreamCreate(&b, CU_STREAM_DEFAULT));
+    CUstream streams[] = {NULL, CU_STREAM_LEGACY, CU_STREAM_PER_THREAD, a, b};
+    unsigned long long ids[5];
+    for (int i = 0; i < 5; ++i) {
+        unsigned long long repeated;
+        CHECK(cuStreamGetId(streams[i], &ids[i]));
+        CHECK(cuStreamGetId(streams[i], &repeated));
+        if (!ids[i] || repeated != ids[i]) return 1;
+        for (int j = 0; j < i; ++j) {
+            if ((ids[i] == ids[j]) != (i == 1 && j == 0)) return 1;
+        }
+    }
     CHECK(cuStreamGetFlags(a, &flags));
     if (flags != CU_STREAM_NON_BLOCKING) return 1;
     CHECK(cuEventCreate(&ready, CU_EVENT_DISABLE_TIMING));

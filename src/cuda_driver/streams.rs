@@ -7,6 +7,7 @@ const INVALID_HANDLE: i32 = 400;
 #[derive(Default)]
 pub(super) struct Streams {
     flags: BTreeMap<usize, u32>,
+    defaults: [std::cell::OnceCell<usize>; 2],
     // Zero denotes an unrecorded (already complete) event. Otherwise the
     // value is the serial number of a completed channel fence.
     events: BTreeMap<usize, u64>,
@@ -22,6 +23,17 @@ impl Streams {
         } else {
             Err(INVALID_HANDLE)
         }
+    }
+
+    fn resolve(&self, stream: Handle) -> Result<usize> {
+        self.validate(stream)?;
+        if stream as usize > 2 {
+            return Ok(stream as usize);
+        }
+        // Null and CU_STREAM_LEGACY share an ID. The per-thread stream
+        // has its own identity even though the same channel executes both.
+        let slot = usize::from(stream as usize == 2);
+        Ok(*self.defaults[slot].get_or_init(|| NEXT.fetch_add(1, Ordering::Relaxed)))
     }
 
     fn complete(&self, event: Handle) -> Result<()> {
@@ -216,4 +228,54 @@ pub extern "C" fn cuMemsetD8Async(dst: u64, value: u8, bytes: usize, stream: Han
         0 => cuMemsetD8_v2(dst, value, bytes),
         e => e,
     }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuStreamGetId(stream: Handle, out: *mut u64) -> i32 {
+    current(|s| {
+        if out.is_null() {
+            return Err(INVALID);
+        }
+        let id = s.streams.resolve(stream)?;
+        // SAFETY: caller supplies a writable unsigned long long.
+        unsafe { out.write(id as u64) };
+        Ok(())
+    })
+}
+
+pub(super) unsafe extern "C" fn resolve_stream(
+    context: Handle,
+    stream: Handle,
+    out: *mut Handle,
+) -> i32 {
+    by_handle(context as usize, |_, s| {
+        if out.is_null() {
+            return Err(INVALID);
+        }
+        let token = s.streams.resolve(stream)?;
+        // SAFETY: the observed callback receives a writable opaque handle slot.
+        unsafe { out.write(std::ptr::without_provenance_mut(token)) };
+        Ok(())
+    })
+}
+
+pub(super) unsafe extern "C" fn stream_id(context: Handle, token: Handle, out: *mut u64) -> i32 {
+    by_handle(context as usize, |_, s| {
+        if out.is_null() {
+            return Err(INVALID);
+        }
+        let id = token as usize;
+        if !s.streams.flags.contains_key(&id)
+            && !s
+                .streams
+                .defaults
+                .iter()
+                .any(|slot| slot.get() == Some(&id))
+        {
+            return Err(INVALID_HANDLE);
+        }
+        // SAFETY: the observed callback provides an eight-byte ID slot.
+        unsafe { out.write(id as u64) };
+        Ok(())
+    })
 }

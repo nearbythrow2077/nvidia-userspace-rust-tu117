@@ -10,6 +10,8 @@ const VERSION_UNAVAILABLE: i32 = 2;
 fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
     let version = if version < 0 { 13020 } else { version };
     let (min, max, ptr) = match name {
+        b"cuStreamGetId" if flags & 2 != 0 => return Err(VERSION_UNAVAILABLE),
+        b"cuStreamGetId" => (12000, 13020, streams::cuStreamGetId as *mut c_void),
         b"cuCtxGetId" => (12000, 13020, cuCtxGetId as *mut c_void),
         b"cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags" => (
             7000,

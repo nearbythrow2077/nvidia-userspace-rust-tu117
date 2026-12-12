@@ -54,7 +54,7 @@ struct Elf<'a> {
 impl<'a> Elf<'a> {
     fn parse(data: &'a [u8]) -> Result<Self> {
         if data.get(..8) != Some(b"\x7fELF\x02\x01\x01\x33")
-            || half(data, 16)? != 2
+            || !matches!(half(data, 16)?, 1 | 2)
             || half(data, 18)? != 190
             || half(data, 52)? != 64
             || half(data, 58)? != 64
@@ -74,6 +74,52 @@ impl<'a> Elf<'a> {
             sections,
             names: contents(data, strings)?,
         })
+    }
+
+    /// cuBLAS ET_REL emits a zero-filled .nv.shared and one R_CUDA_32
+    /// marker on its last word. The storage is per CTA, never a GPU pointer.
+    fn shared_marker(&self, entry: &str, text_index: usize) -> Result<u32> {
+        let (index, target, data) = self.section(&format!(".nv.shared.{entry}"), 1)?;
+        let (symtab, _, symbols) = self.section(".symtab", 2)?;
+        let (_, _, strings) = self.section(".strtab", 3)?;
+        let (section, shared, rel) = self.section(&format!(".rela.nv.shared.{entry}"), 4)?;
+        let header = region(self.sections, section * 64, 64)?;
+        if target as usize != text_index
+            || shared as usize != index
+            || !(4..=49152).contains(&data.len())
+            || !data.len().is_multiple_of(4)
+            || data.iter().any(|&v| v != 0)
+            || word(header, 40)? as usize != symtab
+            || offset(header, 56)? != 24
+            || rel.len() != 24
+            || offset(rel, 0)? != data.len() - 4
+            || word(rel, 8)? != 1
+            || offset(rel, 16)? != 0
+        {
+            return Err(Error::Unsupported);
+        }
+        let symbol = region(
+            symbols,
+            (word(rel, 12)? as usize)
+                .checked_mul(24)
+                .ok_or(Error::Metadata)?,
+            24,
+        )?;
+        let name = strings
+            .get(word(symbol, 0)? as usize..)
+            .ok_or(Error::InvalidElf)?;
+        if symbol[4] != 0x10
+            || half(symbol, 6)? != 0
+            || !name.starts_with(format!("shmem_reloc_{entry}\0").as_bytes())
+        {
+            return Err(Error::Unsupported);
+        }
+        for (i, h) in self.sections.as_chunks::<64>().0.iter().enumerate() {
+            if matches!(word(h, 4)?, 4 | 9) && i != section && word(h, 44)? as usize == index {
+                return Err(Error::Unsupported);
+            }
+        }
+        Ok(data.len() as u32)
     }
 
     fn global_relocations(&self, rel: &[u8], text: &[u8]) -> Result<Globals<'a>> {
@@ -262,14 +308,20 @@ impl<'a> Kernel<'a> {
         {
             return Err(Error::InvalidElf);
         }
-        let mut shared = None;
+        let mut shared = if half(data, 16)? == 1 {
+            Some(elf.shared_marker(entry, index)?)
+        } else {
+            None
+        };
         let mut globals = None;
         for h in elf.sections.as_chunks::<64>().0 {
             if word(h, 44)? as usize != index {
                 continue;
             }
             match word(h, 4)? {
-                9 if globals.is_none() => globals = Some(elf.global_relocations(h, text)?),
+                9 if globals.is_none() && half(data, 16)? == 2 => {
+                    globals = Some(elf.global_relocations(h, text)?)
+                }
                 4 | 9 => return Err(Error::Unsupported),
                 8 => {
                     // SHT_NOBITS has no file-backed contents.
