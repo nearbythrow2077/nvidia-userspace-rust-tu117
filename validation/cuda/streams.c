@@ -42,12 +42,17 @@ int main(void) {
         CHECK(cuEventRecord(ready, a));
         CHECK(cuStreamWaitEvent(b, ready, 0));
         CHECK(cuMemcpyDtoDAsync(dst, src, n, b));
+        // Alternate the direction of a disjoint, unaligned in-pool copy.
+        int from = i % 2 ? 3072 : 13;
+        int to = i % 2 ? 13 : 3072;
+        CHECK(cuMemcpyDtoDAsync(dst + to, dst + from, 1025, b));
         CHECK(cuMemcpyDtoHAsync(output, dst, n, b));
         CHECK(cuStreamSynchronize(b));
         CHECK(cuEventSynchronize(ready));
         CHECK(cuEventQuery(ready));
         CHECK(cuStreamQuery(a));
         memset(input + 3, i, 64);
+        memcpy(input + to, input + from, 1025);
         if (memcmp(input, output, n) || fwrite(output, 1, n, stdout) != (size_t)n) return 1;
     }
     CHECK(cuMemFree(dst));

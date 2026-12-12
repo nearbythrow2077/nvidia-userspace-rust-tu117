@@ -166,7 +166,11 @@ pub unsafe extern "C" fn cuFuncGetAttribute(
             // have no private frame or clusters.
             0 => match kernel.max_threads {
                 Some(limit) => limit as i32,
+                // TU117 limits block size in groups of four warps.
+                // The unbounded ggml matrix-vector variants cover these bands.
                 None if (1..=64).contains(&regs) => 1024,
+                None if (65..=72).contains(&regs) => 896,
+                None if (73..=80).contains(&regs) => 768,
                 None => return Err(UNSUPPORTED),
             },
             1 => kernel.shared_bytes as i32,

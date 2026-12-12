@@ -265,10 +265,14 @@ pub extern "C" fn cuMemcpyDtoD_v2(dst: u64, src: u64, size: usize) -> i32 {
     current(|s| {
         let (dst, to) = s.locate(dst)?;
         let (src, from) = s.locate(src)?;
-        if std::ptr::eq(src, dst) {
-            return Err(UNSUPPORTED);
-        }
         let n = u32::try_from(size).map_err(|_| INVALID)?;
+        if std::ptr::eq(src, dst) {
+            return s
+                .queue
+                .borrow_mut()
+                .copy_within(&mut dst.borrow_mut(), to, from, n)
+                .map_err(error);
+        }
         s.queue
             .borrow_mut()
             .copy(&mut dst.borrow_mut(), to, &src.borrow(), from, n)

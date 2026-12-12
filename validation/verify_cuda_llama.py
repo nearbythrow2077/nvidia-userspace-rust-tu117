@@ -17,13 +17,13 @@ def digest(path):
         return hashlib.file_digest(data, "sha256").hexdigest()
 
 
-def run(program, model, layers, label, driver, log):
+def run(program, model, layers, label, driver, log, prompt):
     preflight()
     env = {k: v for k, v in os.environ.items() if k not in ("LD_PRELOAD", "LD_DEBUG_OUTPUT")}
     env["LD_LIBRARY_PATH"] = str(driver.parent)
     with log.open("wb") as stream:
         output = checked(["env", "LD_DEBUG=libs", program, "-m", model, "-ngl", str(layers),
-                          "-n", "16", "The capital of France is"], env=env, stderr=stream)
+                          "-n", "16", prompt], env=env, stderr=stream)
     text = log.read_text(errors="replace")
     loaded = {Path(p).resolve() for p in re.findall(r"calling init: (.*?/libcuda\.so[^\n]*)", text)}
     expected = {driver.resolve()}
@@ -47,6 +47,8 @@ def main():
     parser.add_argument("--layers", type=int, required=True)
     parser.add_argument("--outdir", type=Path, required=True)
     parser.add_argument("--vendor-interop", action="store_true")
+    parser.add_argument("--prompt", default="The capital of France is")
+    parser.add_argument("--require-full-offload", action="store_true")
     args = parser.parse_args()
     if args.layers < 1:
         parser.error("Specify at least one GPU layer")
@@ -61,13 +63,16 @@ def main():
     if drivers[build].samefile(ORACLE):
         raise SystemExit("Candidate points to installed driver")
     rates = {label: [] for label in drivers}
-    report = dict(model=model.name, model_sha256=digest(model), llama_simple_sha256=digest(binary),
+    report = dict(prompt=args.prompt, graphs_disabled="GGML_CUDA_DISABLE_GRAPHS" in os.environ,
+                  model=model.name, model_sha256=digest(model), llama_simple_sha256=digest(binary),
                   requested_layers=args.layers, driver_sha256={k: digest(v) for k, v in drivers.items()})
     reference = None
     for i in range(4):
         for label in (list(drivers) if i % 2 == 0 else list(reversed(drivers))):
             output, config, speed = run(binary, model, args.layers, label, drivers[label],
-                                        out / f"{i}-{label}.log")
+                                        out / f"{i}-{label}.log", args.prompt)
+            if args.require_full_offload and config["offloaded"] != config["total"]:
+                raise SystemExit(f"{label}: incomplete GPU offload {config}")
             if reference is None:
                 reference = output, config
                 (out / "reference.txt").write_bytes(output)
