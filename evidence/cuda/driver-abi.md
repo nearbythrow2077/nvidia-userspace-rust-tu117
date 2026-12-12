@@ -44,7 +44,7 @@ The loader test compares returned addresses with the expected symbol in
 each library, including the legacy and five-argument cuGetProcAddress ABIs.
 It also invokes cuDriverGetVersion through a resolved pointer and checks
 the owning file by device and inode. The [differential probe](../../validation/verify_cuda_lookup.py)
-passed 1554 comparisons against 595.112.07, including optional query output,
+passed 2130 comparisons against 595.112.07, including optional query output,
 invalid flags, out-of-range versions, missing names and output-slot changes.
 
 The native resolver exposes only implemented signatures. For example,
@@ -103,3 +103,22 @@ release, detached on a null set and was released through the v2 ABI.
 The separate 195-grid test with explicit context creation still matched.
 Ownership remains thread-local. Cross-thread primary sharing and migration
 are outside this validation.
+
+## Serialized streams and events
+
+The [two-stream SDK probe](../../validation/cuda/streams.c) runs with
+`python3 validation/verify_cuda_device.py`. It checks the RM heap against
+cuDeviceTotalMem, creates default and nonblocking streams, reads the flags,
+queries an unrecorded event and reuses it eight times. Each iteration
+orders a pinned upload, unaligned byte fill, device copy and pinned
+download across the two streams. Event and stream queries succeeded after
+synchronization. Both drivers returned 32,776 matching bytes, SHA-256
+Evidence ID `ev_5ac469ec1624fcae9dd420be60c6a388c3190f714f6ccf48a1e9cf469d071297`.
+
+All work in a context shares one channel and completes before the call
+returns. The Async entry points can therefore block the host. An event
+record submits and waits for a channel fence and retains the completed
+sequence number. Stream concurrency, timing, priority, capture and
+interprocess event semantics have no coverage here. Free memory is a live
+RM value. Tests compare bounds and total heap because free space changes
+with context allocations.

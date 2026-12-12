@@ -10,6 +10,35 @@ const VERSION_UNAVAILABLE: i32 = 2;
 fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
     let version = if version < 0 { 13020 } else { version };
     let (min, max, ptr) = match name {
+        b"cuStreamGetFlags"
+        | b"cuStreamQuery"
+        | b"cuStreamSynchronize"
+        | b"cuStreamWaitEvent"
+        | b"cuEventRecord"
+        | b"cuMemcpyHtoDAsync"
+        | b"cuMemcpyDtoHAsync"
+        | b"cuMemcpyDtoDAsync"
+        | b"cuMemsetD8Async"
+            if flags & 2 != 0 =>
+        {
+            return Err(VERSION_UNAVAILABLE);
+        }
+        b"cuMemGetInfo" => (3020, 13020, streams::cuMemGetInfo_v2 as *mut c_void),
+        b"cuStreamCreate" => (2000, 13020, streams::cuStreamCreate as *mut c_void),
+        b"cuStreamGetFlags" => (5050, 13020, streams::cuStreamGetFlags as *mut c_void),
+        b"cuStreamQuery" => (2000, 13020, streams::cuStreamQuery as *mut c_void),
+        b"cuStreamWaitEvent" => (3020, 13020, streams::cuStreamWaitEvent as *mut c_void),
+        b"cuStreamSynchronize" => (2000, 13020, streams::cuStreamSynchronize as *mut c_void),
+        b"cuStreamDestroy" => (4000, 13020, streams::cuStreamDestroy_v2 as *mut c_void),
+        b"cuEventCreate" => (2000, 13020, streams::cuEventCreate as *mut c_void),
+        b"cuEventDestroy" => (4000, 13020, streams::cuEventDestroy_v2 as *mut c_void),
+        b"cuEventRecord" => (2000, 13020, streams::cuEventRecord as *mut c_void),
+        b"cuEventQuery" => (2000, 13020, streams::cuEventQuery as *mut c_void),
+        b"cuEventSynchronize" => (2000, 13020, streams::cuEventSynchronize as *mut c_void),
+        b"cuMemcpyHtoDAsync" => (3020, 13020, streams::cuMemcpyHtoDAsync_v2 as *mut c_void),
+        b"cuMemcpyDtoHAsync" => (3020, 13020, streams::cuMemcpyDtoHAsync_v2 as *mut c_void),
+        b"cuMemcpyDtoDAsync" => (3020, 13020, streams::cuMemcpyDtoDAsync_v2 as *mut c_void),
+        b"cuMemsetD8Async" => (3020, 13020, streams::cuMemsetD8Async as *mut c_void),
         b"cuLibraryLoadData" => (12000, 13020, module::cuLibraryLoadData as *mut c_void),
         b"cuLibraryGetModule" => (12000, 13020, module::cuLibraryGetModule as *mut c_void),
         b"cuLibraryUnload" => (12000, 13020, module::cuLibraryUnload as *mut c_void),

@@ -314,9 +314,20 @@ impl ContextDevice {
 
     /// RM framebuffer heap, excluding the driver's reservation.
     pub fn heap_bytes(&self) -> Result<u64> {
+        self.heap_info().map(|(_, total)| total)
+    }
+
+    /// Free and total bytes in the device's RM framebuffer heap.
+    pub fn heap_info(&self) -> Result<(u64, u64)> {
         let mut rm = self.0.rm.lock().map_err(|_| ContextError::Driver(999))?;
-        let [total, reserved, ..] = rm.memory_info(self.info()).map_err(ContextError::Driver)?;
-        total.checked_sub(reserved).ok_or(ContextError::InvalidSize)
+        let [total, reserved, free, _] =
+            rm.memory_info(self.info()).map_err(ContextError::Driver)?;
+        Ok((
+            free,
+            total
+                .checked_sub(reserved)
+                .ok_or(ContextError::InvalidSize)?,
+        ))
     }
 
     /// Create an isolated VA space and a fresh channel on this open device.

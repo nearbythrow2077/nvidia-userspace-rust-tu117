@@ -62,6 +62,7 @@ impl Registry {
                 modules: BTreeMap::new(),
                 libraries: BTreeMap::new(),
                 scratch: None,
+                streams: Default::default(),
                 storage: BTreeMap::new(),
             },
         );
