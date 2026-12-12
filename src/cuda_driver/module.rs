@@ -1,4 +1,4 @@
-//! Context-owned, single-entry SM75 modules. Keep the image for later launch.
+//! Context-owned, SM75 modules. Keep the image for later launch.
 use super::*;
 use crate::{cubin, ptx};
 use std::ffi::{CStr, OsStr, c_char};
@@ -10,8 +10,11 @@ const INVALID_HANDLE: i32 = 400;
 
 pub(super) struct Module {
     image: Vec<u8>,
+    functions: BTreeMap<usize, Function>,
+}
+
+struct Function {
     name: String,
-    function: usize,
     resident: Option<Buffer>,
 }
 
@@ -37,18 +40,23 @@ impl Module {
     }
 
     fn from_image(image: Vec<u8>) -> Result<Self> {
-        let name = cubin::single_entry(&image)
-            .map_err(|err| match err {
-                cubin::Error::Unsupported => UNSUPPORTED,
-                _ => INVALID_IMAGE,
-            })?
-            .to_owned();
-        Ok(Self {
-            image,
-            name,
-            function: NEXT.fetch_add(1, Ordering::Relaxed),
-            resident: None,
-        })
+        let names = cubin::entries(&image).map_err(|err| match err {
+            cubin::Error::Unsupported => UNSUPPORTED,
+            _ => INVALID_IMAGE,
+        })?;
+        let functions = names
+            .into_iter()
+            .map(|name| {
+                (
+                    NEXT.fetch_add(1, Ordering::Relaxed),
+                    Function {
+                        name: name.to_owned(),
+                        resident: None,
+                    },
+                )
+            })
+            .collect();
+        Ok(Self { image, functions })
     }
 }
 
@@ -95,11 +103,14 @@ pub unsafe extern "C" fn cuModuleGetFunction(
             .get(&(handle as usize))
             .ok_or(INVALID_HANDLE)?;
         // SAFETY: the caller supplies a NUL-terminated symbol name.
-        if unsafe { CStr::from_ptr(name) }.to_bytes() != module.name.as_bytes() {
-            return Err(500);
-        }
+        let requested = unsafe { CStr::from_ptr(name) }.to_bytes();
+        let (&id, _) = module
+            .functions
+            .iter()
+            .find(|(_, f)| f.name.as_bytes() == requested)
+            .ok_or(500)?;
         // SAFETY: the output slot receives the same token for repeated lookup.
-        unsafe { out.write(std::ptr::without_provenance_mut(module.function)) };
+        unsafe { out.write(std::ptr::without_provenance_mut(id)) };
         Ok(())
     })
 }
@@ -114,19 +125,19 @@ pub unsafe extern "C" fn cuFuncGetAttribute(
         if out.is_null() {
             return Err(INVALID);
         }
-        let module = session
+        let (image, entry) = session
             .modules
             .values()
-            .find(|m| m.function == function as usize)
+            .find_map(|m| m.functions.get(&(function as usize)).map(|f| (&m.image, f)))
             .ok_or(INVALID_HANDLE)?;
         let value = match attr {
             // CU_FUNC_ATTRIBUTE_NUM_REGS and CU_FUNC_ATTRIBUTE_BINARY_VERSION.
             4 => {
-                cubin::Kernel::parse(&module.image, &module.name)
+                cubin::Kernel::parse(image, &entry.name)
                     .map_err(|_| INVALID_IMAGE)?
                     .registers as i32
             }
-            6 => i32::from(module.image[48]), // SM version in validated ELF e_flags
+            6 => i32::from(image[48]), // SM version in validated ELF e_flags
             _ => return Err(UNSUPPORTED),
         };
         // SAFETY: CUDA requires a writable int output slot.
@@ -158,13 +169,16 @@ pub unsafe extern "C" fn cuLaunchKernel(
         if params.is_null() {
             return Err(INVALID);
         }
-        let module = session
+        let (image, entry) = session
             .modules
             .values_mut()
-            .find(|m| m.function == function as usize)
+            .find_map(|m| {
+                m.functions
+                    .get_mut(&(function as usize))
+                    .map(|f| (&m.image, f))
+            })
             .ok_or(INVALID_HANDLE)?;
-        let kernel =
-            cubin::Kernel::parse(&module.image, &module.name).map_err(|_| INVALID_IMAGE)?;
+        let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| INVALID_IMAGE)?;
         if kernel
             .argument_ranges()
             .first()
@@ -191,15 +205,15 @@ pub unsafe extern "C" fn cuLaunchKernel(
         // Keep 4 KiB of additional mapped storage past the last instruction.
         // Bank zero has its own 64 KiB range before the program.
         const CODE: usize = 65536;
-        if module.resident.is_none() {
+        if entry.resident.is_none() {
             let mut buffer = session
                 .context
                 .allocate_shared(MemoryKind::Device, CODE + kernel.text.len() + 4096)
                 .map_err(error)?;
             buffer.write(CODE, kernel.text).map_err(error)?;
-            module.resident = Some(buffer);
+            entry.resident = Some(buffer);
         }
-        let buffer = module.resident.as_mut().ok_or(INVALID_HANDLE)?;
+        let buffer = entry.resident.as_mut().ok_or(INVALID_HANDLE)?;
         let grid = Grid {
             blocks: [gx, gy, gz],
             threads: [bx, by, bz],

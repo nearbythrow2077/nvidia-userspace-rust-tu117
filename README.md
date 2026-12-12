@@ -215,12 +215,12 @@ without loading libcuda. This Rust API is separate from the Driver API exports.
 ## CUDA export status
 
 `tools/build_cuda.sh` builds a separate Driver API target at
-`target/cuda/libcuda.so.1`. Its [59 scoped exports](evidence/cuda/driver-abi.md)
+`target/cuda/libcuda.so.1`. Its [60 scoped exports](evidence/cuda/driver-abi.md)
 cover metadata, versioned procedure lookup, initialization, a thread-local
 context stack, serialized streams and events, memory operations and SM75 module
-loading for single-entry cubins and PTX. [Native kernel launch](evidence/cuda/compute.md)
+loading for multi-entry cubins and PTX. [Native kernel launch](evidence/cuda/compute.md)
 passed 195 vector grids with the same cubin as NVIDIA. [Shared cudart](evidence/cuda/tables.md)
-ran both vectorAdd and matrixMul through the Rust driver.
+ran vectorAdd, matrixMul and the aggregate test through the Rust driver.
 Keep the loader path local to the process.
 
 ```sh
@@ -312,7 +312,7 @@ Primary API references: [NVIDIA CUDA error handling](https://docs.nvidia.com/cud
 
 ### Dynamic CUDA runtime probes
 
-`python3 validation/verify_cuda_runtime.py --build-only` builds two small
+`python3 validation/verify_cuda_runtime.py --build-only` builds three small
 SM75 applications with nvcc and shared cudart. The 65-element vector add
 and 9×9 matrix multiply check every output against a CPU calculation. They
 exercise partial blocks and use only ordinary CUDA runtime calls.
@@ -320,5 +320,5 @@ exercise partial blocks and use only ordinary CUDA runtime calls.
 Once the driver and display checks pass, omit
 `--build-only` for a time-bounded comparison with the installed driver.
 `--vendor-interop` selects a separate forwarded run. The runner records
-library opens and fails if the native case loads the vendor driver. Both
+library opens and fails if the native case loads the vendor driver. All three
 samples matched the vendor on both native and forwarded builds.
