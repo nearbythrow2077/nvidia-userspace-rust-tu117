@@ -7,6 +7,9 @@ const CHECK: [u8; 16] = [
 static RT: OnceLock<[usize; 13]> = OnceLock::new();
 static CHECKS: OnceLock<[usize; 3]> = OnceLock::new();
 type Handle = *mut c_void;
+const CONTEXT_IDS: [u8; 16] = [
+    33, 49, 140, 96, 151, 20, 50, 72, 140, 166, 65, 255, 115, 36, 200, 242,
+];
 const TOOLS_TLS: [u8; 16] = [
     66, 216, 90, 129, 35, 246, 203, 71, 130, 152, 246, 231, 138, 58, 236, 220,
 ];
@@ -70,9 +73,19 @@ pub unsafe extern "C" fn cuGetExportTable(out: *mut *const usize, id: *const [u8
             })
             .as_ptr(),
         TOOLS_TLS => {
-            // Only the header is consumed by uninstrumented cudart 12.0.
-            static TLS: [usize; 3] = [24, 0, 0];
-            TLS.as_ptr()
+            static TLS: OnceLock<[usize; 3]> = OnceLock::new();
+            TLS.get_or_init(|| [24, 0, cuCtxGetCurrent as *const () as usize])
+                .as_ptr()
+        }
+        CONTEXT_IDS => {
+            static IDS: OnceLock<[usize; 95]> = OnceLock::new();
+            IDS.get_or_init(|| {
+                let mut table = [0; 95];
+                table[0] = 760;
+                table[4] = cuCtxGetId as *const () as usize;
+                table
+            })
+            .as_ptr()
         }
         CONTEXT_STORAGE => {
             static CLS: OnceLock<[usize; 4]> = OnceLock::new();

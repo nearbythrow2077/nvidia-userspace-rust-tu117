@@ -103,3 +103,35 @@ direct reads after kernel writes. Its output still matches the
 [global relocation report](compute.md). Both tests ran in isolated
 children with driver-open tracing. A separate SGEMM probe reached
 cuBLAS status 15 after initialization, before any multiply launch.
+
+## cuBLAS context and occupancy queries
+
+A guarded cuBLAS 12 SGEMM trace on the TU117 showed two private calls.
+The 24-byte 42d85a81 table at offset 16 returned the current context or
+null. Table 21318c60971432488ca641ff7324c8f2 had a 760-byte header and
+offset 32 returned the same 64-bit value as cuCtxGetId for three live
+contexts (1, 2, 3). The Rust implementation supplies those measured slots.
+The expanded device test's SHA-256 Evidence ID is
+`ev_9a1d65350187a15cb1bd74dcfd6a5eb135f2b2519bec0c00f191f73bbc3b2414`.
+
+The TU117 occupancy estimate uses four 16384-register partitions, 256
+registers per warp allocation unit, 32 resident warps, 16 resident blocks
+and 256-byte shared storage increments. The module comparison checks the
+plain and flags APIs on nine block sizes and six dynamic sizes with both
+PTX and cubin. SHA-256 Evidence ID
+`ev_4002278688c24c6827185c8e3da5456df2c134e01d90472b581997782c95be81`.
+This estimates capacity. Launch still checks bounds and the 48 KiB guard.
+
+The small SGEMM module contained images for SM50, 60, 61, 70, 80, 86
+and 90. The SM70 ELF had SHA-256 Evidence ID
+`ev_15022a18c38666ea8ed702e356b16d79388be282082e8491f1db69f82631f6fb`.
+The loader prefers SM75, otherwise selecting SM70 for this GPU. An SM70
+reassembly of vector_add.ptx matched all 65 sums. After this change
+[blas.cu](../../validation/cuda/blas.cu) returned 7, 10, 15 and 22 on
+both drivers, SHA-256 Evidence ID
+`ev_0f4721dd539f62fa027d304c2f2ba3ccccf192b67fcabbe553d35016fed91739`.
+The same ggml build passed the previously failing batched multiply in
+`--op REL_BIAS --pattern '^K=17,'`, SHA-256 Evidence ID
+`ev_474612d83c7b025a11992f9eded713d484de6c7468a4e50fb42489e5eb91fb9f`.
+An unfiltered run passed 1093 cases before a different relocatable
+SGEMM image failed to load and ggml aborted on the host. No Xid occurred.

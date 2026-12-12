@@ -2,7 +2,7 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. Native build: 70 NATIVE, 0 FORWARDED, 668 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 73 NATIVE, 0 FORWARDED, 665 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
 Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 memory, procedure and module lookup cases](../cuda/driver-abi.md). See [native launch](../cuda/compute.md) and [shared runtime](../cuda/tables.md) coverage. The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
@@ -57,7 +57,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuCtxGetDevice_v2` | T | MISSING | MISSING |
 | `cuCtxGetExecAffinity` | T | MISSING | MISSING |
 | `cuCtxGetFlags` | T | MISSING | MISSING |
-| `cuCtxGetId` | T | MISSING | MISSING |
+| `cuCtxGetId` | T | NATIVE | MISSING |
 | `cuCtxGetLimit` | T | MISSING | MISSING |
 | `cuCtxGetSharedMemConfig` | T | MISSING | MISSING |
 | `cuCtxGetStreamPriorityRange` | T | MISSING | MISSING |
@@ -562,8 +562,8 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMulticastGetGranularity` | T | MISSING | MISSING |
 | `cuMulticastUnbind` | T | MISSING | MISSING |
 | `cuOccupancyAvailableDynamicSMemPerBlock` | T | MISSING | MISSING |
-| `cuOccupancyMaxActiveBlocksPerMultiprocessor` | T | MISSING | MISSING |
-| `cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags` | T | MISSING | MISSING |
+| `cuOccupancyMaxActiveBlocksPerMultiprocessor` | T | NATIVE | MISSING |
+| `cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags` | T | NATIVE | MISSING |
 | `cuOccupancyMaxActiveClusters` | T | MISSING | MISSING |
 | `cuOccupancyMaxPotentialBlockSize` | T | MISSING | MISSING |
 | `cuOccupancyMaxPotentialBlockSizeWithFlags` | T | MISSING | MISSING |
