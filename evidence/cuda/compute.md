@@ -82,3 +82,36 @@ returned 1536 and 47616 for function attributes 1 and 8. Threads read
 other lanes' data after a barrier. All 96 results matched, SHA-256
 Evidence ID `ev_dfbb688f97654f5feaa0c4d7296953f8e71d8dbeee683c03900f59ad087172ab`.
 Run `python3 validation/verify_cuda_runtime.py` to repeat. No hang or Xid.
+
+## Opt-in shared memory incident
+
+2026-12-12 14:57:47 IST. The expanded shared runtime test (SHA-256
+Evidence ID `ev_7df5fc62cf7a3a7ea03e56c8d8b473b94707629393f032021bc2e8f81b76fb13`)
+exercised up to 65536 combined bytes. NVIDIA completed. The Rust driver
+`ev_d1f33cad93c35e3c968b55f0ef492c6c91e1943e6b8c3733eab10be2c4f25341`
+returned CUDA error 702 at cudaGetLastError. The kernel reported Xid 13,
+SKEDCHECK18_L1_CONFIG_TOO_SMALL, on C5C0 for the shared process. Its
+context was abandoned. Within 11 seconds nvidia-smi showed 1 MiB used,
+no processes and an inactive display. No reset or module change was made.
+
+Both the launch API and QMD encoder now reject totals above 49152 bytes
+before submission, even when a function opts into a higher ceiling.
+The 65536-byte workload was excluded from the rerun. A new context
+immediately passed the 65-element vector test. The expanded fixture
+then passed at totals of 1664, 2049 and 49152 bytes, followed by a
+second kernel using double constants. The 128 results matched NVIDIA,
+SHA-256 Evidence ID
+`ev_9f35776ed028896f39b5d2e5f64073866194d6a4bcb32b9e8ed08ae4b703b530`.
+The reason for the scheduler exception beyond the tested range remains
+open. Do not remove the submission guard based on device attributes alone.
+
+## Constant bank 2 and launch bounds
+
+The SM75 scale kernel uses DMUL and DFMA with c[2] at offsets 0 and 8.
+A vendor vector trace with those constants and __launch_bounds__(64)
+gave QMD word 20 low byte 0x87 and words 36–37 0x9ea3e500 and
+0x0008745c. The 16-byte read-only bank is valid and has no invalidate
+bit. Rust copies it before the aligned program and rejects any relocations
+targeting it. The .nv.info record with format 4 and attribute 5 carried
+(64, 1, 1), matching cuFuncGetAttribute(0). The driver checks the total
+thread count across the three block dimensions before launch.

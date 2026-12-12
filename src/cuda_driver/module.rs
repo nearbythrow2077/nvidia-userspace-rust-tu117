@@ -16,6 +16,7 @@ pub(super) struct Module {
 struct Function {
     name: String,
     resident: Option<Buffer>,
+    dynamic_limit: Option<u32>,
 }
 
 impl Module {
@@ -52,6 +53,7 @@ impl Module {
                     Function {
                         name: name.to_owned(),
                         resident: None,
+                        dynamic_limit: None,
                     },
                 )
             })
@@ -115,6 +117,37 @@ pub unsafe extern "C" fn cuModuleGetFunction(
     })
 }
 
+fn lookup_function(
+    modules: &mut BTreeMap<usize, Module>,
+    function: *mut c_void,
+) -> Result<(&[u8], &mut Function)> {
+    modules
+        .values_mut()
+        .find_map(|m| {
+            m.functions
+                .get_mut(&(function as usize))
+                .map(|f| (m.image.as_slice(), f))
+        })
+        .ok_or(INVALID_HANDLE)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cuFuncSetAttribute(function: *mut c_void, attr: i32, value: i32) -> i32 {
+    current(|session| {
+        let (image, entry) = lookup_function(&mut session.modules, function)?;
+        if attr != 8 {
+            return Err(UNSUPPORTED);
+        }
+        let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
+        let size = u32::try_from(value).map_err(|_| INVALID)?;
+        if size > 65536 - kernel.shared_bytes {
+            return Err(INVALID);
+        }
+        entry.dynamic_limit = Some(size);
+        Ok(())
+    })
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuFuncGetAttribute(
     out: *mut i32,
@@ -125,24 +158,24 @@ pub unsafe extern "C" fn cuFuncGetAttribute(
         if out.is_null() {
             return Err(INVALID);
         }
-        let (image, entry) = session
-            .modules
-            .values()
-            .find_map(|m| m.functions.get(&(function as usize)).map(|f| (&m.image, f)))
-            .ok_or(INVALID_HANDLE)?;
+        let (image, entry) = lookup_function(&mut session.modules, function)?;
         let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
         let regs = i32::from(kernel.registers);
         let value = match attr {
             // Supported simple, unlinked TU117 kernels use bank zero and
             // have no private frame or clusters.
-            0 if (1..=64).contains(&regs) => 1024,
+            0 => match kernel.max_threads {
+                Some(limit) => limit as i32,
+                None if (1..=64).contains(&regs) => 1024,
+                None => return Err(UNSUPPORTED),
+            },
             1 => kernel.shared_bytes as i32,
             2..=3 => 0,
             4 => regs,
             5 => i32::from(image[50]), // virtual architecture in e_flags
             6 => i32::from(image[48]),
             7 => 0, // default cache mode
-            8 => 49152 - kernel.shared_bytes as i32,
+            8 => entry.dynamic_limit.unwrap_or(49152 - kernel.shared_bytes) as i32,
             9 => -1, // default carveout
             10..=15 => 0,
             _ => return Err(UNSUPPORTED),
@@ -176,20 +209,24 @@ pub unsafe extern "C" fn cuLaunchKernel(
         if params.is_null() {
             return Err(INVALID);
         }
-        let (image, entry) = session
-            .modules
-            .values_mut()
-            .find_map(|m| {
-                m.functions
-                    .get_mut(&(function as usize))
-                    .map(|f| (&m.image, f))
-            })
-            .ok_or(INVALID_HANDLE)?;
+        let (image, entry) = lookup_function(&mut session.modules, function)?;
         let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| INVALID_IMAGE)?;
-        let shared_bytes = shared
-            .checked_add(kernel.shared_bytes)
-            .filter(|&n| n <= 49152)
+        let threads = bx
+            .checked_mul(by)
+            .and_then(|xy| xy.checked_mul(bz))
             .ok_or(INVALID)?;
+        if threads > kernel.max_threads.unwrap_or(1024) {
+            return Err(INVALID);
+        }
+        if shared > entry.dynamic_limit.unwrap_or(49152 - kernel.shared_bytes) {
+            return Err(INVALID);
+        }
+        let shared_bytes = shared + kernel.shared_bytes;
+        // The function limit can opt in to 64 KiB. The TU117 launch path
+        // is validated only up to 48 KiB (see the Xid 13 ledger entry).
+        if shared_bytes > 49152 {
+            return Err(UNSUPPORTED);
+        }
         if kernel
             .argument_ranges()
             .first()
@@ -215,13 +252,16 @@ pub unsafe extern "C" fn cuLaunchKernel(
         }
         // Keep 4 KiB of additional mapped storage past the last instruction.
         // Bank zero has its own 64 KiB range before the program.
-        const CODE: usize = 65536;
+        let code = 65536 + kernel.constant2.len().next_multiple_of(256);
         if entry.resident.is_none() {
             let mut buffer = session
                 .context
-                .allocate_shared(MemoryKind::Device, CODE + kernel.text.len() + 4096)
+                .allocate_shared(MemoryKind::Device, code + kernel.text.len() + 4096)
                 .map_err(error)?;
-            buffer.write(CODE, kernel.text).map_err(error)?;
+            if !kernel.constant2.is_empty() {
+                buffer.write(65536, kernel.constant2).map_err(error)?;
+            }
+            buffer.write(code, kernel.text).map_err(error)?;
             entry.resident = Some(buffer);
         }
         let buffer = entry.resident.as_mut().ok_or(INVALID_HANDLE)?;
@@ -230,10 +270,12 @@ pub unsafe extern "C" fn cuLaunchKernel(
             threads: [bx, by, bz],
             registers: kernel.registers,
             shared_bytes,
-            program: buffer.gpu_address() + CODE as u64,
+            program: buffer.gpu_address() + code as u64,
             program_bytes: code_bytes,
             constant: buffer.gpu_address(),
             constant_bytes,
+            constant2: (!kernel.constant2.is_empty())
+                .then_some((buffer.gpu_address() + 65536, kernel.constant2.len() as u32)),
         };
         grid.set_parameters(&mut bank).map_err(|_| INVALID)?;
         buffer.write(0, &bank).map_err(error)?;

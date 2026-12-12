@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "evidence/parity/cuda-ledger.md"
 METADATA = {"cuDriverGetVersion", "cuGetErrorName", "cuGetErrorString"}
 NATIVE = METADATA | {
+    "cuFuncSetAttribute",
     "cuMemGetAllocationGranularity",
     "cuMemAddressReserve",
     "cuMemAddressFree",
@@ -107,6 +108,11 @@ def main():
         "Calls through vendor-returned function pointers and tables also run in the vendor driver. "
         "MISSING includes internal Rust work without a validated CUDA ABI. "
         "The table excludes runtime lookup tables and hidden symbols.", "",
+        "2026-12-12 14:57:47 IST — The native shared-memory opt-in test hit "
+        "Xid 13 SKEDCHECK18_L1_CONFIG_TOO_SMALL on C5C0. The bounded wait "
+        "returned CUDA error 702. The process exited and nvidia-smi reported "
+        "an idle GPU with no clients. See [launch evidence](../cuda/compute.md).",
+        "",
         "Regenerate with `python3 tools/cuda_ledger.py` after the two release builds "
         "described in the [README](../../README.md). The kind column uses GNU nm notation.", "",
         "| Export | Kind | Native build | Interop build |", "|---|---|---|---|",

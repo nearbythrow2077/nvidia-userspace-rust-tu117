@@ -137,6 +137,8 @@ pub struct Kernel<'a> {
     pub text: &'a [u8],
     pub registers: u8,
     pub shared_bytes: u32,
+    pub constant2: &'a [u8],
+    pub max_threads: Option<u32>,
     bank: &'a [u8],
     arguments: Vec<Range<usize>>,
 }
@@ -155,7 +157,7 @@ impl<'a> Kernel<'a> {
         {
             return Err(Error::InvalidElf);
         }
-        // Reject linked code and auxiliary banks until the loader can
+        // Reject linked code and relocations until the loader can
         // place them. Other kernels in the same translation unit may use them.
         let mut shared = None;
         for h in elf.sections.as_chunks::<64>().0 {
@@ -184,17 +186,27 @@ impl<'a> Kernel<'a> {
                 _ => (),
             }
         }
-        if !matches!(
-            elf.section(&format!(".nv.constant2.{entry}"), 1),
-            Err(Error::MissingSection)
-        ) {
-            return Err(Error::Unsupported);
-        }
-        let arguments = layout(info, bank.len())?;
+        let constant2 = match elf.section(&format!(".nv.constant2.{entry}"), 1) {
+            Ok((section, target, bytes))
+                if target as usize == index && (1..=65536).contains(&bytes.len()) =>
+            {
+                for h in elf.sections.as_chunks::<64>().0 {
+                    if matches!(word(h, 4)?, 4 | 9) && word(h, 44)? as usize == section {
+                        return Err(Error::Unsupported);
+                    }
+                }
+                bytes
+            }
+            Err(Error::MissingSection) => &[][..],
+            _ => return Err(Error::Unsupported),
+        };
+        let (arguments, max_threads) = layout(info, bank.len())?;
         Ok(Self {
             text,
             registers: (flags >> 24) as u8,
             shared_bytes: shared.unwrap_or_default(),
+            constant2,
+            max_threads,
             bank,
             arguments,
         })
@@ -221,7 +233,8 @@ impl<'a> Kernel<'a> {
     }
 }
 
-fn layout(mut info: &[u8], bank_size: usize) -> Result<Vec<Range<usize>>> {
+fn layout(mut info: &[u8], bank_size: usize) -> Result<(Vec<Range<usize>>, Option<u32>)> {
+    let mut max_threads = None;
     let mut window = None;
     let mut size = None;
     let mut fields = Vec::new();
@@ -236,6 +249,17 @@ fn layout(mut info: &[u8], bank_size: usize) -> Result<Vec<Range<usize>>> {
         let payload = region(info, 4, len)?;
         info = &info[4 + len..];
         match (format, attr) {
+            (4, 0x05) if len == 12 && max_threads.is_none() => {
+                // EIATTR_MAX_THREADS from nvcc __launch_bounds__.
+                let threads = word(payload, 0)?;
+                if !(1..=1024).contains(&threads)
+                    || word(payload, 4)? != 1
+                    || word(payload, 8)? != 1
+                {
+                    return Err(Error::Unsupported);
+                }
+                max_threads = Some(threads);
+            }
             (4, 0x0a) if len == 8 && window.is_none() => {
                 window = Some((half(payload, 4)?, half(payload, 6)?));
             }
@@ -250,7 +274,7 @@ fn layout(mut info: &[u8], bank_size: usize) -> Result<Vec<Range<usize>>> {
                 }
                 fields.push((half(payload, 4)?, half(payload, 6)?, width));
             }
-            (_, 0x0a | 0x19 | 0x17) => return Err(Error::Metadata),
+            (_, 0x05 | 0x0a | 0x19 | 0x17) => return Err(Error::Metadata),
             _ => (),
         }
     }
@@ -268,7 +292,7 @@ fn layout(mut info: &[u8], bank_size: usize) -> Result<Vec<Range<usize>>> {
         end = start + width;
         ranges.push(base + start..base + end);
     }
-    Ok(ranges)
+    Ok((ranges, max_threads))
 }
 
 /// Select the first uncompressed SM75 ELF in a CUDA 12 fatbinary payload.

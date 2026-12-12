@@ -44,7 +44,7 @@ The loader test compares returned addresses with the expected symbol in
 each library, including the legacy and five-argument cuGetProcAddress ABIs.
 It also invokes cuDriverGetVersion through a resolved pointer and checks
 the owning file by device and inode. The [differential probe](../../validation/verify_cuda_lookup.py)
-passed 2454 comparisons against 595.112.07, including optional query output,
+passed 2490 comparisons against 595.112.07, including optional query output,
 invalid flags, out-of-range versions, missing names and output-slot changes.
 
 The native resolver exposes only implemented signatures. For example,
@@ -145,3 +145,14 @@ and read/write access. A context-local allocator reserves high virtual
 addresses. cuMemMap creates the UVM range and cuMemSetAccess installs
 the mapping. Physical buffers still consume BAR1. Device copy operations
 spanning separate physical allocations are outside this probe.
+
+## Maximum dynamic shared memory
+
+The module probe now sets attribute 8 through one function handle and
+reads it through a repeated lookup. PTX and cubin agreed on -1, 0, 128,
+49152, 65536 and 65537. Invalid values left the prior setting unchanged.
+The combined probe output has SHA-256 Evidence ID
+`ev_e48ce630e3a5abe2dd77bf4aaf67b1592560c3c5fbb265d61342f74ff91eeba4`.
+Other setters remain unsupported. The [submission cap](compute.md)
+is 48 KiB including static storage. The opt-in property alone does
+not establish that a 64 KiB grid can run.
