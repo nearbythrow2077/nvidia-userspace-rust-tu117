@@ -215,10 +215,10 @@ without loading libcuda. This Rust API is separate from the Driver API exports.
 ## CUDA export status
 
 `tools/build_cuda.sh` builds a separate Driver API target at
-`target/cuda/libcuda.so.1`. Its [20 scoped exports](evidence/cuda/driver-abi.md)
+`target/cuda/libcuda.so.1`. Its [24 scoped exports](evidence/cuda/driver-abi.md)
 cover metadata, versioned procedure lookup, initialization, a thread-local
-context stack and synchronous
-TU117 memory operations. Native kernel launch and cudart remain incomplete.
+context stack, synchronous memory operations and file-based SM75 module
+metadata for single-entry cubins and PTX. Native kernel launch and cudart remain incomplete.
 Keep the loader path local to the process.
 
 ```sh

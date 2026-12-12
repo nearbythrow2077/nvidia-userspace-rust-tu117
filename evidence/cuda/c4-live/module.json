@@ -1,0 +1,18 @@
+{
+  "cubin_sha256": "908ef23f2b70b4391009bb3d14ec9258b5ed2357c7980ff8421e2a0285d5e626",
+  "runs": {
+    "vendor": {
+      "driver_sha256": "db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9",
+      "result_sha256": "eed3976b07cad0bbe33760462b450894f6e4ae319e9c1ed7cd699f08882be975"
+    },
+    "native": {
+      "driver_sha256": "66f238aa46040e6bed1c723857ff1a521763165358d810f3215d4dcad4e4d7b8",
+      "result_sha256": "eed3976b07cad0bbe33760462b450894f6e4ae319e9c1ed7cd699f08882be975"
+    }
+  },
+  "metadata": [
+    "missing file 301",
+    "cubin missing symbol 500 registers 12 SM 75",
+    "ptx missing symbol 500 registers 12 SM 75"
+  ]
+}

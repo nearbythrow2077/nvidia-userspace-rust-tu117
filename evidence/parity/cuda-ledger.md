@@ -2,9 +2,9 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. Native build: 20 NATIVE, 0 FORWARDED, 718 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 24 NATIVE, 0 FORWARDED, 714 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
-Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 synchronous memory and procedure lookup cases](../cuda/driver-abi.md). The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
+Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 memory, procedure and module lookup cases](../cuda/driver-abi.md). The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
 Regenerate with `python3 tools/cuda_ledger.py` after the two release builds described in the [README](../../README.md). The kind column uses GNU nm notation.
 
@@ -141,7 +141,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuExternalMemoryGetMappedBuffer` | T | MISSING | MISSING |
 | `cuExternalMemoryGetMappedMipmappedArray` | T | MISSING | MISSING |
 | `cuFlushGPUDirectRDMAWrites` | T | MISSING | MISSING |
-| `cuFuncGetAttribute` | T | MISSING | MISSING |
+| `cuFuncGetAttribute` | T | NATIVE | MISSING |
 | `cuFuncGetModule` | T | MISSING | MISSING |
 | `cuFuncGetName` | T | MISSING | MISSING |
 | `cuFuncGetParamCount` | T | MISSING | MISSING |
@@ -539,18 +539,18 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMipmappedArrayGetMemoryRequirements` | T | MISSING | MISSING |
 | `cuMipmappedArrayGetSparseProperties` | T | MISSING | MISSING |
 | `cuModuleEnumerateFunctions` | T | MISSING | MISSING |
-| `cuModuleGetFunction` | T | MISSING | FORWARDED |
+| `cuModuleGetFunction` | T | NATIVE | FORWARDED |
 | `cuModuleGetFunctionCount` | T | MISSING | MISSING |
 | `cuModuleGetGlobal` | T | MISSING | MISSING |
 | `cuModuleGetGlobal_v2` | T | MISSING | MISSING |
 | `cuModuleGetLoadingMode` | T | MISSING | MISSING |
 | `cuModuleGetSurfRef` | T | MISSING | MISSING |
 | `cuModuleGetTexRef` | T | MISSING | MISSING |
-| `cuModuleLoad` | T | MISSING | MISSING |
+| `cuModuleLoad` | T | NATIVE | MISSING |
 | `cuModuleLoadData` | T | MISSING | MISSING |
 | `cuModuleLoadDataEx` | T | MISSING | FORWARDED |
 | `cuModuleLoadFatBinary` | T | MISSING | MISSING |
-| `cuModuleUnload` | T | MISSING | FORWARDED |
+| `cuModuleUnload` | T | NATIVE | FORWARDED |
 | `cuMulticastAddDevice` | T | MISSING | MISSING |
 | `cuMulticastBindAddr` | T | MISSING | MISSING |
 | `cuMulticastBindAddr_v2` | T | MISSING | MISSING |
