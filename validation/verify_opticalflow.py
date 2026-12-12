@@ -7,8 +7,9 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--library',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--original',type=Path,default=Path('/usr/lib/x86_64-linux-gnu/libnvidia-opticalflow.so.595.99.02'))
     args=parser.parse_args()
-    original=Path('/usr/lib/x86_64-linux-gnu/libnvidia-opticalflow.so.595.99.02')
+    original=args.original
     libraries=[C.CDLL(str(p.resolve())) for p in (original,args.library)]
     functions=[]
     for lib in libraries:

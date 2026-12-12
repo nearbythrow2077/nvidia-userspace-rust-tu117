@@ -198,7 +198,25 @@ The NVIDIA default context measured 134.526 ms median and allocated 20 channels 
 
 The offline SM75 path is available as `ptx::assemble_sm75` with an explicitly selected `ptxas` executable. It compiles PTX and returns an owned cubin or the assembler diagnostics without opening a GPU context. The installed 12.0 assembler reproduced the expected CUDA ELF format and rejected invalid PTX. Its cubin bytes and timing reflect that assembler release.
 
+## CUDA export status
+
+The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds
+with the installed amd64 libcuda 595.112.07. To check it and repeat the
+CPU-only metadata comparison, run the following from the repository root.
+
+```sh
+cargo build --release --locked --offline
+cargo build --release --locked --offline --features vendor-interop --target-dir target/interop
+python3 tools/cuda_ledger.py --check
+python3 validation/verify_cuda.py --library target/release/libnvidia_userspace_re.so \
+  --original /usr/lib/x86_64-linux-gnu/libcuda.so.595.112.07
+```
+
 ## Validation and evidence
+
+On hosts with a newer driver, pass `--reference-dir DIR` to the offline
+runner to use archived 595.99.02 shared objects under their original filenames.
+The validators retain their existing digest checks. Live tests use system paths.
 
 The full differential suite uses the original 595.99.02 libraries. Run it against a fresh release build, writing results to a **new** directory:
 

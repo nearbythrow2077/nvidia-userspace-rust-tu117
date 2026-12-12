@@ -57,19 +57,20 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--library',required=True,type=Path,help='built reconstructed cdylib')
     ap.add_argument('--out',type=Path,help='new JSON report path; refuses overwrite')
+    ap.add_argument('--original',type=Path,default=ORIGINAL)
     args=ap.parse_args()
-    digest=hashlib.sha256(ORIGINAL.read_bytes()).hexdigest()
+    digest=hashlib.sha256(args.original.read_bytes()).hexdigest()
     assert digest==EXPECTED_SHA256,'original changed; repeat analysis first'
     rebuilt=args.library.resolve(strict=True)
     script=Path(__file__).resolve()
     def run(path):
         completed=subprocess.run([sys.executable,str(script),'--worker',str(path)],check=True,capture_output=True,text=True,timeout=30)
         return json.loads(completed.stdout)
-    old=run(ORIGINAL);new=run(rebuilt)
+    old=run(args.original);new=run(rebuilt)
     assert old==new,'scalar observations differ'
     # Keep the report compact; inputs are deterministically enumerated in source.
     old.pop('cases')
-    result={'status':'passed','original_path':str(ORIGINAL),'original_sha256':digest,'rebuilt_path':str(rebuilt),'rebuilt_sha256':hashlib.sha256(rebuilt.read_bytes()).hexdigest(),'observations':old,'execution':'original and rebuilt loaded in separate short-lived child processes','limits':['Only3 independent scalar functions reconstructed','No vendor ELF STT_TLS data symbols exported','No full TLS dispatch compatibility claim','Rust flag uses relaxed atomics; original concurrent data-race behavior not reproduced','No callback/allocator/registration/destruction APIs invoked']}
+    result={'status':'passed','original_path':str(args.original),'original_sha256':digest,'rebuilt_path':str(rebuilt),'rebuilt_sha256':hashlib.sha256(rebuilt.read_bytes()).hexdigest(),'observations':old,'execution':'original and rebuilt loaded in separate short-lived child processes','limits':['Only3 independent scalar functions reconstructed','No vendor ELF STT_TLS data symbols exported','No full TLS dispatch compatibility claim','Rust flag uses relaxed atomics; original concurrent data-race behavior not reproduced','No callback/allocator/registration/destruction APIs invoked']}
     rendered=json.dumps(result,indent=2)+'\n'
     if args.out:
         with args.out.open('x') as out:out.write(rendered)
