@@ -1,0 +1,97 @@
+//! Scoped lookup for the ABI versions implemented in this build.
+//! Never return a function with a different parameter layout.
+use super::*;
+use crate::cuda::{cuDriverGetVersion, cuGetErrorName, cuGetErrorString};
+use std::ffi::{CStr, c_char};
+
+const NOT_FOUND: i32 = 1;
+const VERSION_UNAVAILABLE: i32 = 2;
+
+fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
+    let version = if version < 0 { 13020 } else { version };
+    let (min, max, ptr) = match name {
+        b"cuInit" => (2000, 13020, cuInit as *mut c_void),
+        b"cuDeviceGet" => (2000, 13020, cuDeviceGet as *mut c_void),
+        b"cuDeviceGetCount" => (2000, 13020, cuDeviceGetCount as *mut c_void),
+        b"cuDriverGetVersion" => (2020, 13020, cuDriverGetVersion as *mut c_void),
+        b"cuGetErrorName" => (6000, 13020, cuGetErrorName as *mut c_void),
+        b"cuGetErrorString" => (6000, 13020, cuGetErrorString as *mut c_void),
+        b"cuCtxCreate" => (3020, 11039, cuCtxCreate_v2 as *mut c_void),
+        b"cuCtxDestroy" => (4000, 13020, cuCtxDestroy_v2 as *mut c_void),
+        b"cuCtxSynchronize" => (2000, 12999, cuCtxSynchronize as *mut c_void),
+        b"cuMemAlloc" => (3020, 13020, cuMemAlloc_v2 as *mut c_void),
+        b"cuMemFree" => (3020, 13020, cuMemFree_v2 as *mut c_void),
+        b"cuMemHostAlloc" => (2020, 13020, cuMemHostAlloc as *mut c_void),
+        b"cuMemHostGetDevicePointer" => (3020, 13020, cuMemHostGetDevicePointer_v2 as *mut c_void),
+        b"cuMemFreeHost" => (2000, 13020, cuMemFreeHost as *mut c_void),
+        // Per-thread default-stream variants have distinct entry points.
+        b"cuMemcpyHtoD" | b"cuMemcpyDtoH" | b"cuMemcpyDtoD" | b"cuMemsetD8" if flags & 2 != 0 => {
+            return Err(VERSION_UNAVAILABLE);
+        }
+        b"cuMemcpyHtoD" => (3020, 13020, cuMemcpyHtoD_v2 as *mut c_void),
+        b"cuMemcpyDtoH" => (3020, 13020, cuMemcpyDtoH_v2 as *mut c_void),
+        b"cuMemcpyDtoD" => (3020, 13020, cuMemcpyDtoD_v2 as *mut c_void),
+        b"cuMemsetD8" => (3020, 13020, cuMemsetD8_v2 as *mut c_void),
+        b"cuGetProcAddress" if version < 12000 => (11030, 11999, cuGetProcAddress as *mut c_void),
+        b"cuGetProcAddress" => (12000, 13020, cuGetProcAddress_v2 as *mut c_void),
+        _ => return Err(NOT_FOUND),
+    };
+    if (min..=max).contains(&version) {
+        Ok(ptr)
+    } else {
+        Err(VERSION_UNAVAILABLE)
+    }
+}
+
+unsafe fn lookup(
+    name: *const c_char,
+    out: *mut *mut c_void,
+    version: i32,
+    flags: u64,
+    query: Option<*mut i32>,
+) -> i32 {
+    if name.is_null() || out.is_null() || version > 13020 || flags > 3 {
+        return INVALID;
+    }
+    // SAFETY: both CUDA lookup ABIs require a NUL-terminated symbol name.
+    let name = unsafe { CStr::from_ptr(name) };
+    let (target, status) = match resolve(name.to_bytes(), version, flags) {
+        Ok(p) => (p, 0),
+        Err(_) if query.is_none() => return 500,
+        Err(code) => (std::ptr::null_mut(), code),
+    };
+    // SAFETY: output slots are caller-provided and checked for null. The
+    // second ABI supports a null query pointer while still clearing out.
+    unsafe {
+        out.write(target);
+        if let Some(slot) = query
+            && !slot.is_null()
+        {
+            slot.write(status);
+        }
+    }
+    0
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuGetProcAddress(
+    name: *const c_char,
+    out: *mut *mut c_void,
+    version: i32,
+    flags: u64,
+) -> i32 {
+    // SAFETY: forward the original four-argument ABI contract.
+    unsafe { lookup(name, out, version, flags, None) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuGetProcAddress_v2(
+    name: *const c_char,
+    out: *mut *mut c_void,
+    version: i32,
+    flags: u64,
+    query: *mut i32,
+) -> i32 {
+    // SAFETY: forward the original five-argument ABI contract.
+    unsafe { lookup(name, out, version, flags, Some(query)) }
+}

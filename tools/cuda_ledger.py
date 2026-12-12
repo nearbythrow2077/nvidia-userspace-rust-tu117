@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "evidence/parity/cuda-ledger.md"
 METADATA = {"cuDriverGetVersion", "cuGetErrorName", "cuGetErrorString"}
 NATIVE = METADATA | {
+    "cuGetProcAddress", "cuGetProcAddress_v2",
     "cuInit", "cuDeviceGet", "cuDeviceGetCount", "cuCtxCreate_v2", "cuCtxDestroy_v2",
     "cuCtxSynchronize", "cuMemAlloc_v2", "cuMemFree_v2", "cuMemHostAlloc",
     "cuMemHostGetDevicePointer_v2", "cuMemFreeHost", "cuMemcpyHtoD_v2",
@@ -56,7 +57,7 @@ def main():
         f"Interop build: {len(METADATA)} NATIVE, {len(FORWARDED)} FORWARDED, "
         f"{len(oracle.keys() - METADATA - FORWARDED)} MISSING.", "",
         "Scope covers [CPU metadata](../../validation/verify_cuda.py) and "
-        "[TU117 synchronous memory cases](../cuda/driver-abi.md). "
+        "[TU117 synchronous memory and procedure lookup cases](../cuda/driver-abi.md). "
         "The two builds use separate context ownership. "
         "Calls through vendor-returned function pointers and tables also run in the vendor driver. "
         "MISSING includes internal Rust work without a validated CUDA ABI. "

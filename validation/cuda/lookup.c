@@ -20,6 +20,6 @@ int main(int argc, char **argv) {
     CUresult (*get_version)(int *) = (CUresult (*)(int *))entry;
     int version;
     if (get_version(&version) != CUDA_SUCCESS) return 1;
-    printf("vendor lookup version %d\n", version);
+    printf("lookup version %d\n", version);
     return 0;
 }
