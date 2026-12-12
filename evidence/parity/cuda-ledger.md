@@ -2,7 +2,7 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. Native build: 73 NATIVE, 0 FORWARDED, 665 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 74 NATIVE, 0 FORWARDED, 664 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
 Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 memory, procedure and module lookup cases](../cuda/driver-abi.md). See [native launch](../cuda/compute.md) and [shared runtime](../cuda/tables.md) coverage. The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
@@ -626,7 +626,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuStreamGetFlags` | T | NATIVE | MISSING |
 | `cuStreamGetFlags_ptsz` | T | MISSING | MISSING |
 | `cuStreamGetGreenCtx` | T | MISSING | MISSING |
-| `cuStreamGetId` | T | MISSING | MISSING |
+| `cuStreamGetId` | T | NATIVE | MISSING |
 | `cuStreamGetId_ptsz` | T | MISSING | MISSING |
 | `cuStreamGetPriority` | T | MISSING | MISSING |
 | `cuStreamGetPriority_ptsz` | T | MISSING | MISSING |

@@ -135,3 +135,34 @@ The same ggml build passed the previously failing batched multiply in
 `ev_474612d83c7b025a11992f9eded713d484de6c7468a4e50fb42489e5eb91fb9f`.
 An unfiltered run passed 1093 cases before a different relocatable
 SGEMM image failed to load and ggml aborted on the host. No Xid occurred.
+
+## Transposed SGEMM and stream IDs
+
+The existing ggml DSV4_HC_POST case selected a transposed cuBLAS product
+with m=4, n=64 and k=384. The selected SM75 image is ET_REL, SHA-256
+Evidence ID `ev_801af0cbb98a286db26458dfb9aff19764fe6e22b2939ef1a4fead208b2baa4b`.
+For volta_sgemm_32x32_sliced1x4_tn the SDK gave 86 registers, 640 maximum
+threads, 32768 static shared bytes and two resident blocks at 128 threads.
+The ELF contained a zero-filled PROGBITS .nv.shared of the same length
+and an R_CUDA_32 marker at byte 32764 referencing the undefined symbol
+shmem_reloc_volta_sgemm_32x32_sliced1x4_tn with addend zero. Rust accepts
+only this marker layout for ET_REL. General linking remains unsupported.
+
+The first standalone default-stream reproducer hit a host SIGSEGV in
+cuBLAS via a null private slot. Vendor calls into the 760-byte table at
+offsets 408 and 312 resolved stream handles then produced 64-bit IDs.
+The result agreed with cuStreamGetId on null, legacy, per-thread, default
+and nonblocking streams. Null and legacy shared an ID. Tests compare
+identity and uniqueness rather than assuming specific numeric values.
+The extended runtime probe checked all 260 SGEMM values against a CPU
+reference and NVIDIA. SHA-256 Evidence ID
+`ev_a88cc45cf1804397d880eb158509e1ae9404e8fe84b2ad0ac86b0b4657988ab2`.
+
+The following selection passed in verify_cuda_ggml.py, SHA-256 Evidence ID
+`ev_c8c814adfc07db83f7f65ce27c978985a33a0a9cfd6dc3731a9ac0d7060066e8`.
+
+```sh
+python3 validation/verify_cuda_ggml.py --bin-dir "$HOME/Projects/llama.cpp/build/bin" \
+    --op DSV4_HC_POST --pattern '^wtype=q4_0,n_embd=96,n_tokens=64,gated_pre=1' \
+    --outdir "target/ggml-$(date +%s)"
+```
