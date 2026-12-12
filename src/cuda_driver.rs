@@ -1,4 +1,4 @@
-//! Synchronous TU117 Driver API subset. Context handles are thread-local.
+//! Synchronous TU117 Driver API subset. Only current bindings are thread-local.
 //! All exported raw pointers follow the CUDA C caller's lifetime contract.
 mod contexts;
 use contexts::*;

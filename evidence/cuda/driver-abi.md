@@ -29,8 +29,8 @@ Rust static library with a CUDA-only export map in a scratch directory.
 
 ## Limits
 
-This is a single-device Linux x86-64 path. Context ownership is thread-local.
-Handles cannot migrate across threads. Context flags support the default
+This is a single-device Linux x86-64 path. A process-wide registry owns the contexts.
+Each thread has its own current-context stack. Context flags support the default
 and MAP_HOST, and pinned allocations support the default and DEVICEMAP.
 Mapped host pointers and GPU addresses can differ. Device allocations use GPU-only mappings.
 Copies require nonzero sizes and disjoint ranges for DtoD. Pageable host transfers use staging. Failures outside tested cases
@@ -103,8 +103,19 @@ context. After setting it current, push/pop preserved the original binding
 and cuCtxGetDevice returned zero. The context synchronized after a legacy
 release, detached on a null set and was released through the v2 ABI.
 The separate 195-grid test with explicit context creation still matched.
-Ownership remains thread-local. Cross-thread primary sharing and migration
-are outside this validation.
+The [thread probe](../../validation/cuda/thread_context.c) retained the same
+primary handle on two threads. A worker with an initially empty stack
+bound it, filled a device allocation belonging to the parent and
+detached. The parent preserved its binding and read back all sixteen
+bytes after the join. Both drivers returned output SHA-256 Evidence ID
+`ev_1c712ecc21e27e374111d5a1beeaf75a4e343b3814c1847cba14013420809873`.
+The registry mutex serializes submissions and owns every reference to
+the channel. Per-thread default streams have separate identities.
+
+Falcon-H1R-7B Q4_K_M previously failed with cuCtxSetCurrent(0x1000)
+returning 201 on the llama-cli loader thread. With the shared registry
+it offloaded 30/45 layers, allocating 2847.29 MiB on CUDA0, matching
+NVIDIA. The next failure in warmup was cudaMemcpy2DAsync in ggml_cuda_cpy.
 
 ## Serialized streams and events
 
