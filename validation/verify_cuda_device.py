@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 
 from verify_cuda_memory import ROOT, ORACLE, checked, preflight
 
@@ -35,11 +36,31 @@ def probe(path):
     call("cuDeviceTotalMem_v2", ct.byref(total), 0)
     result["heap"] = total.value
     attributes = {}
-    for key in range(1, 123):
+    for key in range(1, 130):
         value = ct.c_int(-1)
         call("cuDeviceGetAttribute", ct.byref(value), key, 0)
         attributes[key] = value.value
     result["attributes"] = attributes
+    mode = ct.c_int()
+    call("cuModuleGetLoadingMode", ct.byref(mode))
+    result["loading_mode"] = mode.value
+    for raw, size in [("6bd5fb6c5bf4e74a8987d93912fd9df9", 104),
+                      ("a094798c2e742e7493f20800200c0a66", 56),
+                      ("42d85a8123f6cb478298f6e78a3aecdc", 24),
+                      ("c693336e1121df11a8c368f355d89593", None),
+                      ("d4082055bde6704b8d34ba123c66e1f2", 24)]:
+        ptr = ct.c_void_p()
+        call("cuGetExportTable", ct.byref(ptr), bytes.fromhex(raw))
+        table = ct.cast(ptr, ct.POINTER(ct.c_size_t))
+        if not table or not table[0] or (size and table[0] != size):
+            raise SystemExit(f"Unexpected table for {raw}")
+        if size == 56:
+            for slot in (2, 6):
+                array, count = ct.c_void_p(), ct.c_size_t()
+                ct.CFUNCTYPE(None, ct.c_void_p, ct.c_void_p)(table[slot])(ct.byref(array), ct.byref(count))
+                if not array.value:
+                    raise SystemExit("Missing callback storage")
+                result[f"count_{slot}"] = count.value
     first, second, active = ct.c_void_p(), ct.c_void_p(), ct.c_void_p()
     current = []
 
@@ -90,6 +111,16 @@ def main():
         a, b = map(json.loads, results)
         raise SystemExit(f"Device probe differed in {[key for key in a if a[key] != b[key]]}")
     print("Device metadata matched", hashlib.sha256(results[0]).hexdigest())
+    probe_binary = ROOT / "target/cuda/properties"
+    subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "validation/cuda/properties.c",
+                    "-lcudart", "-o", probe_binary], cwd=ROOT, check=True)
+    properties = []
+    for lib in (ORACLE, candidate):
+        preflight()
+        properties.append(checked([probe_binary], env=dict(env, LD_LIBRARY_PATH=str(lib.parent))))
+    if not properties[0] or properties[0] != properties[1]:
+        raise SystemExit("CUDA runtime property bytes differ")
+    print("Runtime properties matched", len(properties[0]), "bytes")
 
 
 if __name__ == "__main__":

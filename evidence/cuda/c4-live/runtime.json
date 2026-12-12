@@ -1,0 +1,14 @@
+{
+  "build": "cuda",
+  "samples": {
+    "vectorAdd": {
+      "output_sha256": "b62153a3f7e021916a159a03b043ffb4179fd858a543bf4e066ef560a25e60ae",
+      "lines": 65
+    },
+    "matrixMul": {
+      "output_sha256": "bed90e42b06cd4fc6c93cbf4c8e5b6c5b13701c6b65d319ff99ab3ecb035c101",
+      "lines": 81
+    }
+  },
+  "driver_sha256": "7e400e5aca068fe50f6c30b387cce3e7a10957e3f90ac0cebc5e111f8767264b"
+}

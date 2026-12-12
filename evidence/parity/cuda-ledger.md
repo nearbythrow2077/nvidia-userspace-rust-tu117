@@ -2,9 +2,9 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. Native build: 38 NATIVE, 0 FORWARDED, 700 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 43 NATIVE, 0 FORWARDED, 695 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
-Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 memory, procedure and module lookup cases](../cuda/driver-abi.md). See [native launch coverage](../cuda/compute.md). The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
+Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 memory, procedure and module lookup cases](../cuda/driver-abi.md). See [native launch](../cuda/compute.md) and [shared runtime](../cuda/tables.md) coverage. The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
 Regenerate with `python3 tools/cuda_ledger.py` after the two release builds described in the [README](../../README.md). The kind column uses GNU nm notation.
 
@@ -171,7 +171,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuGLUnregisterBufferObject` | T | MISSING | MISSING |
 | `cuGetErrorName` | T | NATIVE | NATIVE |
 | `cuGetErrorString` | T | NATIVE | NATIVE |
-| `cuGetExportTable` | T | MISSING | FORWARDED |
+| `cuGetExportTable` | T | NATIVE | FORWARDED |
 | `cuGetProcAddress` | T | NATIVE | FORWARDED |
 | `cuGetProcAddress_v2` | T | NATIVE | FORWARDED |
 | `cuGraphAddBatchMemOpNode` | T | MISSING | MISSING |
@@ -332,11 +332,11 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuLibraryGetKernel` | T | MISSING | MISSING |
 | `cuLibraryGetKernelCount` | T | MISSING | MISSING |
 | `cuLibraryGetManaged` | T | MISSING | MISSING |
-| `cuLibraryGetModule` | T | MISSING | MISSING |
+| `cuLibraryGetModule` | T | NATIVE | MISSING |
 | `cuLibraryGetUnifiedFunction` | T | MISSING | MISSING |
-| `cuLibraryLoadData` | T | MISSING | MISSING |
+| `cuLibraryLoadData` | T | NATIVE | MISSING |
 | `cuLibraryLoadFromFile` | T | MISSING | MISSING |
-| `cuLibraryUnload` | T | MISSING | MISSING |
+| `cuLibraryUnload` | T | NATIVE | MISSING |
 | `cuLinkAddData` | T | MISSING | MISSING |
 | `cuLinkAddData_v2` | T | MISSING | FORWARDED |
 | `cuLinkAddFile` | T | MISSING | MISSING |
@@ -543,7 +543,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuModuleGetFunctionCount` | T | MISSING | MISSING |
 | `cuModuleGetGlobal` | T | MISSING | MISSING |
 | `cuModuleGetGlobal_v2` | T | MISSING | MISSING |
-| `cuModuleGetLoadingMode` | T | MISSING | MISSING |
+| `cuModuleGetLoadingMode` | T | NATIVE | MISSING |
 | `cuModuleGetSurfRef` | T | MISSING | MISSING |
 | `cuModuleGetTexRef` | T | MISSING | MISSING |
 | `cuModuleLoad` | T | NATIVE | MISSING |

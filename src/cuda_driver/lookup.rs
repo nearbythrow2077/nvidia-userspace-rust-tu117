@@ -10,6 +10,11 @@ const VERSION_UNAVAILABLE: i32 = 2;
 fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
     let version = if version < 0 { 13020 } else { version };
     let (min, max, ptr) = match name {
+        b"cuLibraryLoadData" => (12000, 13020, module::cuLibraryLoadData as *mut c_void),
+        b"cuLibraryGetModule" => (12000, 13020, module::cuLibraryGetModule as *mut c_void),
+        b"cuLibraryUnload" => (12000, 13020, module::cuLibraryUnload as *mut c_void),
+        b"cuModuleGetLoadingMode" => (11070, 13020, module::cuModuleGetLoadingMode as *mut c_void),
+        b"cuGetExportTable" => (3000, 13020, tables::cuGetExportTable as *mut c_void),
         b"cuDevicePrimaryCtxRetain" => (7000, 13020, cuDevicePrimaryCtxRetain as *mut c_void),
         b"cuDevicePrimaryCtxRelease" if version <= 10999 => {
             (7000, 10999, cuDevicePrimaryCtxRelease as *mut c_void)

@@ -215,12 +215,12 @@ without loading libcuda. This Rust API is separate from the Driver API exports.
 ## CUDA export status
 
 `tools/build_cuda.sh` builds a separate Driver API target at
-`target/cuda/libcuda.so.1`. Its [38 scoped exports](evidence/cuda/driver-abi.md)
+`target/cuda/libcuda.so.1`. Its [43 scoped exports](evidence/cuda/driver-abi.md)
 cover metadata, versioned procedure lookup, initialization, a thread-local
 context stack, synchronous memory operations and file-based SM75 module
 loading for single-entry cubins and PTX. [Native kernel launch](evidence/cuda/compute.md)
-passed 195 vector grids with the same cubin as NVIDIA. Shared cudart
-startup still requires additional device and context APIs.
+passed 195 vector grids with the same cubin as NVIDIA. [Shared cudart](evidence/cuda/tables.md)
+ran both vectorAdd and matrixMul through the Rust driver.
 Keep the loader path local to the process.
 
 ```sh
@@ -241,7 +241,7 @@ library. Work reached through procedure or table lookup is vendor execution.
 The [forwarded ggml-cuda tests](evidence/cuda/ggml-linkage.md) passed
 23,771 supported CUDA0 cases and matched vendor text generation with
 12 layers offloaded. The native build still lacks eight direct imports
-for this backend, private runtime tables and support for complex kernels.
+for this VMM-enabled backend and support for complex kernels.
 
 
 The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds
@@ -317,9 +317,8 @@ SM75 applications with nvcc and shared cudart. The 65-element vector add
 and 9×9 matrix multiply check every output against a CPU calculation. They
 exercise partial blocks and use only ordinary CUDA runtime calls.
 
-Once the driver and display checks pass and launch support is ready, omit
+Once the driver and display checks pass, omit
 `--build-only` for a time-bounded comparison with the installed driver.
 `--vendor-interop` selects a separate forwarded run. The runner records
 library opens and fails if the native case loads the vendor driver. Both
-samples matched the vendor using the optional bridge on TU117. Native
-shared-runtime support remains pending.
+samples matched the vendor on both native and forwarded builds.

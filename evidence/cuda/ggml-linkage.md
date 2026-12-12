@@ -31,7 +31,7 @@ the Rust ELF and the bridge pointer belonged to NVIDIA's ELF. See the
 
 Linux 7.0.0-44-generic, TU117, NVIDIA 595.112.07, Intel display.
 Kernel execution in every successful workload below went through NVIDIA.
-The native build stops at cudaSetDevice in the shared runtime. No native
+The [native runtime samples](tables.md) now pass separately. No native
 ggml throughput measurement is available. No GPU hang or crash was observed.
 
 Both shared-cudart samples, vectorAdd and matrixMul, matched NVIDIA in the

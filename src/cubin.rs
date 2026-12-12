@@ -221,9 +221,46 @@ fn layout(mut info: &[u8], bank_size: usize) -> Result<Vec<Range<usize>>> {
     Ok(ranges)
 }
 
+/// Select the first uncompressed SM75 ELF in a CUDA 12 fatbinary payload.
+/// Skip PTX and other architectures, respecting record padding.
+pub fn sm75_image(mut records: &[u8]) -> Result<&[u8]> {
+    while !records.is_empty() {
+        let kind = half(records, 0)?;
+        let header = word(records, 4)? as usize;
+        let padded = offset(records, 8)?;
+        if header < 32 || !header.is_multiple_of(8) || !padded.is_multiple_of(8) {
+            return Err(Error::InvalidElf);
+        }
+        let body = region(records, header, padded)?;
+        if kind == 2 && word(records, 28)? == 75 && body.starts_with(b"\x7fELF") {
+            return Ok(body);
+        }
+        records = &records[header + padded..];
+    }
+    Err(Error::Unsupported)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fatbin_records() {
+        let mut data = [0u8; 80];
+        for (i, arch) in [(0, 70), (40, 75)] {
+            data[i] = 2;
+            data[i + 4] = 32;
+            data[i + 8] = 8;
+            data[i + 28] = arch;
+            data[i + 32..i + 36].copy_from_slice(b"\x7fELF");
+        }
+        assert_eq!(sm75_image(&data), Ok(&data[72..]));
+        for i in 0..data.len() {
+            assert!(sm75_image(&data[..i]).is_err());
+        }
+        data[40 + 4] = 0;
+        assert!(sm75_image(&data).is_err());
+    }
 
     #[test]
     fn bounded_regions_reject_wraparound() {

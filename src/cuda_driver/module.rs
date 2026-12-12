@@ -33,6 +33,10 @@ impl Module {
                 _ => UNSUPPORTED,
             })?
         };
+        Self::from_image(image)
+    }
+
+    fn from_image(image: Vec<u8>) -> Result<Self> {
         let name = cubin::single_entry(&image)
             .map_err(|err| match err {
                 cubin::Error::Unsupported => UNSUPPORTED,
@@ -222,5 +226,111 @@ pub unsafe extern "C" fn cuLaunchKernel(
             .borrow_mut()
             .launch(&grid, session.scratch.as_mut().ok_or(BAD_CONTEXT)?)
             .map_err(error)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuModuleGetLoadingMode(out: *mut i32) -> i32 {
+    if DEVICE.get().is_none() {
+        return NOT_INITIALIZED;
+    }
+    if out.is_null() {
+        return INVALID;
+    }
+    // SAFETY: caller supplies a writable CUmoduleLoadingMode. Code is
+    // resident only after the first launch.
+    unsafe { out.write(2) };
+    0
+}
+
+/// Read the version 1 wrapper declared by the installed fatbinary_section.h.
+/// The caller owns the complete input image and referenced payload.
+unsafe fn wrapped_image(code: *const u8) -> Result<Vec<u8>> {
+    if code.is_null() {
+        return Err(INVALID);
+    }
+    // SAFETY: code points to a valid image, possibly a CUDA wrapper.
+    let tag = unsafe { code.cast::<u64>().read_unaligned() };
+    if tag != 0x0000_0001_4662_43b1 {
+        return Err(UNSUPPORTED);
+    }
+    // SAFETY: wrapper member data follows the magic and version fields.
+    let data = unsafe { code.add(8).cast::<*const u8>().read_unaligned() };
+    if data.is_null() {
+        return Err(INVALID_IMAGE);
+    }
+    // SAFETY: a fatbinary starts with a 16-byte container header.
+    let header = unsafe { data.cast::<u64>().read_unaligned() };
+    if header != 0x0010_0001_ba55_ed50 {
+        return Err(UNSUPPORTED);
+    }
+    let size = unsafe { data.add(8).cast::<u64>().read_unaligned() };
+    if size == 0 || size > 1 << 30 {
+        return Err(INVALID_IMAGE);
+    }
+    // SAFETY: the CUDA loader contract requires a complete input through
+    // header + declared size. The selected ELF is copied before return.
+    let payload = unsafe { std::slice::from_raw_parts(data.add(16), size as usize) };
+    cubin::sm75_image(payload)
+        .map(<[u8]>::to_vec)
+        .map_err(|_| UNSUPPORTED)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuLibraryLoadData(
+    out: *mut *mut c_void,
+    code: *const u8,
+    _jit: *const i32,
+    _jit_values: *const *mut c_void,
+    njit: u32,
+    options: *const i32,
+    _values: *const *mut c_void,
+    nopts: u32,
+) -> i32 {
+    current(|s| {
+        if out.is_null() || (nopts != 0 && options.is_null()) {
+            return Err(INVALID);
+        }
+        // CU_LIBRARY_BINARY_IS_PRESERVED is a lifetime hint. Copy either way.
+        if njit != 0 || nopts > 1 || (nopts == 1 && unsafe { options.read() } != 1) {
+            return Err(UNSUPPORTED);
+        }
+        // SAFETY: the driver ABI requires code to be a valid image.
+        let module = Module::from_image(unsafe { wrapped_image(code) }?)?;
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let library = NEXT.fetch_add(1, Ordering::Relaxed);
+        s.modules.insert(id, module);
+        s.libraries.insert(library, id);
+        // SAFETY: checked writable library handle slot.
+        unsafe { out.write(std::ptr::without_provenance_mut(library)) };
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuLibraryGetModule(out: *mut *mut c_void, library: *mut c_void) -> i32 {
+    current(|s| {
+        if out.is_null() {
+            return Err(INVALID);
+        }
+        let &id = s.libraries.get(&(library as usize)).ok_or(INVALID_HANDLE)?;
+        if !s.modules.contains_key(&id) {
+            return Err(INVALID_HANDLE);
+        }
+        // SAFETY: checked writable module handle slot.
+        unsafe { out.write(std::ptr::without_provenance_mut(id)) };
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cuLibraryUnload(library: *mut c_void) -> i32 {
+    current(|s| {
+        let id = s
+            .libraries
+            .remove(&(library as usize))
+            .ok_or(INVALID_HANDLE)?;
+        s.modules.remove(&id).ok_or(INVALID_HANDLE)?;
+        Ok(())
     })
 }

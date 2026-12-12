@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build tiny shared-cudart SM75 programs and compare output with the vendor."""
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -33,6 +35,7 @@ def main():
         return
 
     env = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "LD_PRELOAD")}
+    report = {"build": build, "samples": {}}
     for binary in samples:
         outputs = []
         for label, directory in [("vendor", ORACLE.parent), (build, out)]:
@@ -47,14 +50,21 @@ def main():
                     if path.name.startswith("libcuda.so."):
                         loaded.append(path.resolve())
             expected = ORACLE if label == "vendor" else (out / "libcuda.so.1").resolve()
-            if expected not in loaded or (label == "cuda" and ORACLE in loaded):
+            required = {expected, ORACLE} if label == "cuda-interop" else {expected}
+            if set(loaded) != required:
                 raise SystemExit(f"Unexpected driver selection for {label}: {loaded}")
             if not output:
                 raise SystemExit(f"No output from {binary.name}")
             outputs.append(output)
         if outputs[0] != outputs[1]:
             raise SystemExit(f"Different {binary.name} outputs")
+        report["samples"][binary.name] = {
+            "output_sha256": hashlib.sha256(outputs[0]).hexdigest(),
+            "lines": len(outputs[0].splitlines()),
+        }
         print(f"{binary.name} matched vendor ({build})")
+    report["driver_sha256"] = hashlib.sha256((out / "libcuda.so.1").read_bytes()).hexdigest()
+    (out / "runtime.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
 if __name__ == "__main__":
