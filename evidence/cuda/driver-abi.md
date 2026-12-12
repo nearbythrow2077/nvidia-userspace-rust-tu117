@@ -21,7 +21,8 @@ python3 validation/verify_cuda_memory.py --driver-abi --outdir "target/abi-$(dat
 ```
 
 The [ledger](../parity/cuda-ledger.md) separately records metadata, the
-15 additional native calls in this probe and the optional vendor bridge.
+15 additional native calls in this probe, two procedure lookup ABIs and the
+optional vendor bridge.
 All calls in the native target use this project's Rust implementation.
 The normal package keeps its own API surface. The build script links a
 Rust static library with a CUDA-only export map in a scratch directory.
@@ -34,5 +35,20 @@ and MAP_HOST, and pinned allocations support the default and DEVICEMAP.
 Mapped host pointers and GPU addresses can differ. Device allocations retain
 a CPU map and consume BAR1. Copies require nonzero sizes and separate buffers
 for DtoD. Pageable host transfers use staging. Failures outside tested cases
-have partial status translation. Asynchronous execution, runtime procedure
-lookup, modules and kernel launches need separate validation.
+have partial status translation. Asynchronous execution,
+private export tables, modules and kernel launches need separate validation.
+
+## Procedure lookup
+
+The loader test compares returned addresses with the expected symbol in
+each library, including the legacy and five-argument cuGetProcAddress ABIs.
+It also invokes cuDriverGetVersion through a resolved pointer and checks
+the owning file by device and inode. The [differential probe](../../validation/verify_cuda_lookup.py)
+passed 726 comparisons against 595.112.07, including optional query output,
+invalid flags, out-of-range versions, missing names and output-slot changes.
+
+The native resolver exposes only implemented signatures. For example,
+cuCtxCreate versions 3020 through 11039 select v2. Later context creation
+ABIs, older 32-bit memory APIs, per-thread default-stream copy variants and
+other unsupported functions stay unavailable even when the vendor provides
+them. The [shared runtime trace](cudart.md) describes what remains.

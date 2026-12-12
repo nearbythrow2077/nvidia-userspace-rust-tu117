@@ -32,6 +32,13 @@ bridge="$PWD/target/cuda-interop"
 cc -Wall -Wextra -Werror validation/cuda/lookup.c "$oracle" -ldl -o "$bridge/lookup"
 timeout -k 2s 10s "$bridge/lookup" "$oracle" > "$bridge/vendor.txt"
 (
+    export LD_LIBRARY_PATH="$out"
+    check_loaded "$out/libcuda.so.1" "$bridge/lookup"
+    timeout -k 2s 10s "$bridge/lookup" "$out/libcuda.so.1" > "$out/lookup.txt"
+)
+diff -u "$bridge/vendor.txt" "$out/lookup.txt"
+timeout -k 2s 15s python3 validation/verify_cuda_lookup.py
+(
     export LD_LIBRARY_PATH="$bridge"
     check_loaded "$bridge/libcuda.so.1" "$bridge/lookup"
     timeout -k 2s 10s "$bridge/lookup" "$oracle" > "$bridge/forwarded.txt"

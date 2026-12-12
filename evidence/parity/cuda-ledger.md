@@ -2,9 +2,9 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. Native build: 18 NATIVE, 0 FORWARDED, 720 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 20 NATIVE, 0 FORWARDED, 718 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
-Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 synchronous memory cases](../cuda/driver-abi.md). The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
+Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 synchronous memory and procedure lookup cases](../cuda/driver-abi.md). The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
 Regenerate with `python3 tools/cuda_ledger.py` after the two release builds described in the [README](../../README.md). The kind column uses GNU nm notation.
 
@@ -172,8 +172,8 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuGetErrorName` | T | NATIVE | NATIVE |
 | `cuGetErrorString` | T | NATIVE | NATIVE |
 | `cuGetExportTable` | T | MISSING | FORWARDED |
-| `cuGetProcAddress` | T | MISSING | FORWARDED |
-| `cuGetProcAddress_v2` | T | MISSING | FORWARDED |
+| `cuGetProcAddress` | T | NATIVE | FORWARDED |
+| `cuGetProcAddress_v2` | T | NATIVE | FORWARDED |
 | `cuGraphAddBatchMemOpNode` | T | MISSING | MISSING |
 | `cuGraphAddChildGraphNode` | T | MISSING | MISSING |
 | `cuGraphAddDependencies` | T | MISSING | MISSING |
