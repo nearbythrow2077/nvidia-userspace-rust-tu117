@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ORACLE = Path("/usr/lib/x86_64-linux-gnu/libcuda.so.595.112.07")
 
 
-def checked(command, **kwargs):
-    result = subprocess.run(["timeout", "-k", "2s", "30s", *command],
+def checked(command, *, hard_limit="30s", **kwargs):
+    result = subprocess.run(["timeout", "-k", "2s", hard_limit, *command],
                             cwd=ROOT, stdout=subprocess.PIPE, **kwargs)
     if result.returncode:
         if result.returncode in (124, 137, -9):
