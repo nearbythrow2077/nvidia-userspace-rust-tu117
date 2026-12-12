@@ -1,9 +1,11 @@
 //! Native TU117 context resources for NVIDIA's Linux 595.112.07 kernel ABI.
-//! The context owns one idle compute channel and its RM/UVM mappings.
+//! The context owns one channel and its RM/UVM mappings.
 
 mod memory;
+mod submission;
 pub use memory::{Allocation, MemoryKind};
 use std::cell::RefCell;
+pub use submission::CopyQueue;
 
 use crate::linux_backend;
 use crate::rm_backend::{RmClient, invoke};
@@ -43,6 +45,8 @@ pub enum ContextError {
     OutOfBounds,
     Unaligned,
     Timeout,
+    InvalidContext,
+    Encode(crate::tu117_push::EncodeError),
     Io(&'static str, io::Error),
     Resource(&'static str, i32),
     Uvm(u32, u32),
@@ -144,24 +148,33 @@ fn uuid_bytes(uuid: &str) -> Result<[u8; 16]> {
     Ok(result)
 }
 
+#[derive(Clone, Copy)]
+enum MapKind {
+    Memory(MemoryKind),
+    Usermode,
+}
+
 fn cpu_map(
     rm: &RmClient,
     owner: &DeviceConnection,
     memory: u32,
     size: usize,
-    kind: MemoryKind,
+    kind: MapKind,
 ) -> Result<Mapping> {
     let (client, control) = rm.root();
     // The vendor stages framebuffer maps on the GPU node with hSubDevice,
     // and system memory maps on a fresh control fd with hDevice.
     let (device, fd) = match kind {
-        MemoryKind::Device => (
+        MapKind::Memory(MemoryKind::Device) | MapKind::Usermode => (
             owner.subdevice,
             open_device(&format!("/dev/nvidia{}", owner.minor))?,
         ),
-        MemoryKind::PinnedHost => (owner.gpu, open_device("/dev/nvidiactl")?),
+        MapKind::Memory(MemoryKind::PinnedHost) => (owner.gpu, open_device("/dev/nvidiactl")?),
     };
-    let flags = 0xc0000;
+    let (flags, prot) = match kind {
+        MapKind::Usermode => (0x80002, 2), // write-only USERMODE
+        MapKind::Memory(_) => (0xc0000, 3),
+    };
     rm.control(client, 0xd01, &mut [memory, flags, 0])
         .map_err(|e| ContextError::Resource("query map type", e))?;
 
@@ -182,7 +195,7 @@ fn cpu_map(
     }
 
     // SAFETY: the driver staged this exact mapping on fd, at offset zero.
-    let ptr = unsafe { mmap(std::ptr::null_mut(), size, 3, 1, fd.as_raw_fd(), 0) };
+    let ptr = unsafe { mmap(std::ptr::null_mut(), size, prot, 1, fd.as_raw_fd(), 0) };
     if ptr as usize == usize::MAX {
         return Err(ContextError::Io(
             "mmap RM memory",
@@ -191,7 +204,7 @@ fn cpu_map(
     }
     let ptr = NonNull::new(ptr).ok_or(ContextError::UnsupportedDevice)?;
     let mapping = Mapping { ptr, size };
-    if kind == MemoryKind::PinnedHost {
+    if !matches!(kind, MapKind::Memory(MemoryKind::Device)) {
         return Ok(mapping);
     }
     let mut update = Packet::<40>::zeroed();
@@ -291,6 +304,10 @@ impl ContextDevice {
 
     /// Create an isolated VA space and a fresh channel on this open device.
     pub fn create_context(&self) -> Result<Context> {
+        self.create(false)
+    }
+
+    fn create(&self, enable_copy: bool) -> Result<Context> {
         let uvm_fd = open_device("/dev/nvidia-uvm")?;
         let mut context = Context {
             uvm_mm: None,
@@ -299,17 +316,19 @@ impl ContextDevice {
             owner: Arc::clone(&self.0),
             va: None,
             group: None,
+            usermode: None,
+            submission: None,
             backing: None,
             ranges: RefCell::default(),
             deferred: RefCell::default(),
         };
-        context.initialize()?;
+        context.initialize(enable_copy)?;
         Ok(context)
     }
 }
 
 /// One owned TU117 hardware context with a compute channel, GPU VA space,
-/// GPFIFO ring, and USERD backing. Submission stays outside this interface.
+/// GPFIFO ring, and USERD backing.
 pub struct Context {
     uvm_mm: Option<File>,
     uvm_fd: Option<File>,
@@ -317,6 +336,8 @@ pub struct Context {
     owner: Arc<DeviceConnection>,
     va: Option<u32>,
     group: Option<u32>,
+    usermode: Option<u32>,
+    submission: Option<submission::Submission>,
     backing: Option<u32>,
     ranges: RefCell<memory::Ranges>,
     deferred: RefCell<Vec<u32>>,
@@ -327,12 +348,16 @@ impl Drop for Context {
         // Flush UVM and its GPU mappings while the CPU map and RM objects live.
         drop(self.uvm_mm.take());
         drop(self.uvm_fd.take());
+        drop(self.submission.take());
         drop(self.cpu.take());
         let rm = self
             .owner
             .rm
             .lock()
             .unwrap_or_else(|error| error.into_inner());
+        if let Some(object) = self.usermode {
+            let _ = rm.free(self.owner.subdevice, object);
+        }
         for object in self.deferred.get_mut().drain(..) {
             let _ = rm.free(self.owner.gpu, object);
         }
@@ -348,7 +373,7 @@ impl Context {
         ContextDevice::connect(index, false)?.create_context()
     }
 
-    fn initialize(&mut self) -> Result<()> {
+    fn initialize(&mut self, enable_copy: bool) -> Result<()> {
         let device = &*self.owner;
         let uvm_fd = self.uvm_fd.as_ref().expect("new context owns a UVM fd");
         uvm(uvm_fd, 0x30000001, &mut Packet::<16>::zeroed(), 8)?;
@@ -399,7 +424,7 @@ impl Context {
             device,
             backing,
             BACKING_SIZE,
-            MemoryKind::Device,
+            MapKind::Memory(MemoryKind::Device),
         )?);
 
         memory::create_range(uvm_fd, RING_GPU_ADDRESS, BACKING_SIZE)?;
@@ -418,6 +443,14 @@ impl Context {
         rm.alloc(handle, 0xc5c0, &mut 0u32)
             .map_err(|e| ContextError::Resource("compute engine", e))?;
 
+        if enable_copy {
+            self.submission = Some(submission::Submission::open(
+                device,
+                &mut self.usermode,
+                &mut rm,
+                handle,
+            )?);
+        }
         let mut register_channel = Packet::<56>::zeroed();
         register_channel.bytes(0, &device.uuid);
         register_channel.u32(16, rm_fd);
@@ -428,6 +461,10 @@ impl Context {
         register_channel.u64(32, 0x2_03c0_0000);
         register_channel.u64(40, 0x00c8_2000);
         uvm(uvm_fd, 0x1b, &mut register_channel, 48)?;
+        if enable_copy {
+            rm.control(group, 0xa06c0101, &mut [1u8, 0, 0])
+                .map_err(|e| ContextError::Resource("schedule channel group", e))?;
+        }
 
         Ok(())
     }

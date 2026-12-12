@@ -27,9 +27,27 @@ int main(int argc, char **argv) {
         CHECK(cuMemHostGetDevicePointer(&mapped, host, 0));
         CHECK(cuMemAlloc(&device, n));
         if (mapped == device || fread(host, 1, n, stdin) != n) return 1;
+#ifdef TEST_COPY
+        CUdeviceptr second;
+        unsigned char *probe = malloc(n + 2);
+        if (!probe) return 1;
+        CHECK(cuMemAlloc(&second, n + 2));
+        CHECK(cuMemsetD8(second, 0, n + 2));
+        CHECK(cuMemsetD8(second + 1, 0xa5, n));
+        CHECK(cuMemcpyDtoH(probe, second, n + 2));
+        if (probe[0] || probe[n + 1]) return 1;
+        for (size_t j = 1; j <= n; ++j) if (probe[j] != 0xa5) return 1;
+        free(probe);
+        CHECK(cuMemcpyHtoD(device, host, n));
+        CHECK(cuMemcpyDtoD(second + 1, device, n));
+        memset(host, 0, n);
+        CHECK(cuMemcpyDtoH(host, second + 1, n));
+        CHECK(cuMemFree(second));
+#else
         CHECK(cuMemcpyHtoD(device, host, n));
         memset(host, 0, n);
         CHECK(cuMemcpyDtoH(host, device, n));
+#endif
         CHECK(cuMemFree(device));
         if (fwrite(host, 1, n, stdout) != n) return 1;
         CHECK(cuMemFreeHost(host));

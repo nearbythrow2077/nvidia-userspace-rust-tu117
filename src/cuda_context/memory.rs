@@ -96,7 +96,7 @@ pub(super) fn map_range(
 /// A CPU-visible RM buffer with a context-local GPU mapping. The context
 /// borrow prevents normal teardown while there are live allocations.
 pub struct Allocation<'a> {
-    context: &'a Context,
+    pub(super) context: &'a Context,
     base: u64,
     bytes: usize,
     handle: Option<u32>,
@@ -137,7 +137,13 @@ impl Context {
         if params.address(64) < size as u64 {
             return Err(ContextError::InvalidSize);
         }
-        allocation.cpu = Some(cpu_map(&rm, owner, handle, size, kind)?);
+        allocation.cpu = Some(cpu_map(
+            &rm,
+            owner,
+            handle,
+            size,
+            super::MapKind::Memory(kind),
+        )?);
         create_range(self.uvm(), base, size)?;
         allocation.has_range = true;
         map_range(self.uvm(), &rm, owner, handle, base, size)?;
@@ -150,7 +156,7 @@ impl Allocation<'_> {
         self.base
     }
 
-    fn check(&self, offset: usize, len: usize) -> Result<()> {
+    pub(super) fn check(&self, offset: usize, len: usize) -> Result<()> {
         if offset > self.bytes || len > self.bytes - offset {
             return Err(ContextError::OutOfBounds);
         }
@@ -214,6 +220,17 @@ impl Allocation<'_> {
             return Ok(());
         }
         self.released = true;
+        if self
+            .context
+            .submission
+            .as_ref()
+            .is_some_and(|s| s.pending.get())
+        {
+            if let Some(handle) = self.handle.take() {
+                self.context.deferred.borrow_mut().push(handle);
+            }
+            return Err(ContextError::Timeout);
+        }
         if self.has_range {
             let mut params = Packet::<16>::zeroed();
             params.u64(0, self.base);
