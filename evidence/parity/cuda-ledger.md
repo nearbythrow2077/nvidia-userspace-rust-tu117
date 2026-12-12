@@ -2,7 +2,7 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. Native build: 25 NATIVE, 0 FORWARDED, 713 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 30 NATIVE, 0 FORWARDED, 708 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
 Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 memory, procedure and module lookup cases](../cuda/driver-abi.md). See [native launch coverage](../cuda/compute.md). The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
@@ -81,7 +81,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuDeviceCanAccessPeer` | T | MISSING | MISSING |
 | `cuDeviceComputeCapability` | T | MISSING | MISSING |
 | `cuDeviceGet` | T | NATIVE | FORWARDED |
-| `cuDeviceGetAttribute` | T | MISSING | FORWARDED |
+| `cuDeviceGetAttribute` | T | NATIVE | FORWARDED |
 | `cuDeviceGetByPCIBusId` | T | MISSING | MISSING |
 | `cuDeviceGetCount` | T | NATIVE | MISSING |
 | `cuDeviceGetDefaultMemPool` | T | MISSING | MISSING |
@@ -91,15 +91,15 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuDeviceGetHostAtomicCapabilities` | T | MISSING | MISSING |
 | `cuDeviceGetLuid` | T | MISSING | MISSING |
 | `cuDeviceGetMemPool` | T | MISSING | MISSING |
-| `cuDeviceGetName` | T | MISSING | MISSING |
+| `cuDeviceGetName` | T | NATIVE | MISSING |
 | `cuDeviceGetNvSciSyncAttributes` | T | MISSING | MISSING |
 | `cuDeviceGetP2PAtomicCapabilities` | T | MISSING | MISSING |
 | `cuDeviceGetP2PAttribute` | T | MISSING | MISSING |
 | `cuDeviceGetPCIBusId` | T | MISSING | MISSING |
 | `cuDeviceGetProperties` | T | MISSING | MISSING |
 | `cuDeviceGetTexture1DLinearMaxWidth` | T | MISSING | MISSING |
-| `cuDeviceGetUuid` | T | MISSING | MISSING |
-| `cuDeviceGetUuid_v2` | T | MISSING | MISSING |
+| `cuDeviceGetUuid` | T | NATIVE | MISSING |
+| `cuDeviceGetUuid_v2` | T | NATIVE | MISSING |
 | `cuDeviceGraphMemTrim` | T | MISSING | MISSING |
 | `cuDevicePrimaryCtxGetState` | T | MISSING | MISSING |
 | `cuDevicePrimaryCtxRelease` | T | MISSING | MISSING |
@@ -113,7 +113,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuDeviceSetGraphMemAttribute` | T | MISSING | MISSING |
 | `cuDeviceSetMemPool` | T | MISSING | MISSING |
 | `cuDeviceTotalMem` | T | MISSING | MISSING |
-| `cuDeviceTotalMem_v2` | T | MISSING | MISSING |
+| `cuDeviceTotalMem_v2` | T | NATIVE | MISSING |
 | `cuDeviceUnregisterAsyncNotification` | T | MISSING | MISSING |
 | `cuDriverGetGpuCodeIsaVersion` | T | MISSING | MISSING |
 | `cuDriverGetVersion` | T | NATIVE | NATIVE |

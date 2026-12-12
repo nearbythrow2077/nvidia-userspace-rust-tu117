@@ -27,8 +27,8 @@ could call the same addresses. The hits do not establish call signatures
 or semantics. Trace caller arguments and output changes next.
 
 The runtime made 383 cuGetProcAddress_v2 requests across 317 distinct names.
-Replaying the requests against the native resolver produced 24 matching
-function signatures, 354 missing names and five unavailable variants.
+Replaying the requests against the native resolver produced 28 matching
+function signatures, 350 missing names and 5 unavailable variants.
 These counts include repeated names with distinct flags or versions.
 Native vectorAdd exited 1 at cudaSetDevice(0) with “API call is not supported
 in the installed CUDA driver”. The driver lacks private tables and runtime module loading
