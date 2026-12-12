@@ -1,0 +1,35 @@
+{
+  "prompt": "The capital of France is",
+  "graphs_disabled": true,
+  "model": "stories15M-q4_0.gguf",
+  "model_sha256": "66967fbece6dbe97886593fdbb73589584927e29119ec31f08090732d1861739",
+  "llama_simple_sha256": "99d5709a94ef68419bec583b3c5f75b434316a13125a4e930873f10296164d2a",
+  "requested_layers": 99,
+  "driver_sha256": {
+    "vendor": "db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9",
+    "cuda": "7cbc4e397980cd88018d2c3608f16059d8a891e64535803d64a4aa5368482529"
+  },
+  "offloaded": 7,
+  "total": 7,
+  "buffer_mib": 12.56,
+  "decode_runs": 15,
+  "output_sha256": "39517df5ce0915b530d050cf7d335a902063ae1182cc5253cad2d636d9c12eac",
+  "decode_tokens_per_second": {
+    "vendor": [
+      1443.14,
+      1465.27,
+      1440.09,
+      1455.75
+    ],
+    "cuda": [
+      422.98,
+      400.44,
+      418.24,
+      420.13
+    ]
+  },
+  "medians": {
+    "vendor": 1449.4450000000002,
+    "cuda": 419.185
+  }
+}

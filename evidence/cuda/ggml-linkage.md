@@ -222,3 +222,15 @@ The [launch guard](compute.md#opt-in-shared-memory-incident) refused it
 before GPU submission. No new Xid was recorded. The second IQ4 shape
 was excluded from the filtered run as a precaution. The filtered counts
 overlap the unfiltered run and must not be added to it.
+
+### Decode after the shared-memory parameter fix
+
+With the [dynamic byte count](compute.md#exact-dynamic-shared-memory-size)
+present in bank 0, both prompts retained the previous output hashes
+and all seven layers on CUDA0. Four paired trials per prompt each
+measured 15 decode steps. These short runs measure this specific model.
+
+| Prompt | Median Rust tokens/s | Median NVIDIA tokens/s | Report SHA-256 Evidence ID |
+|---|---:|---:|---|
+| [Once upon a time](c5-live/stories-shared.json) | 416.10 | 1460.76 | `ev_8907b07728dbbc73a973c76288936ba5f5ece6a320b28152c52cda8724944bd3` |
+| [The capital of France is](c5-live/stories-shared2.json) | 419.19 | 1449.45 | `ev_89dd5f3431efc629688be97136ec308683885ae9951d3dd5bf3226ef0389d377` |
