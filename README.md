@@ -198,6 +198,13 @@ The NVIDIA default context measured 134.526 ms median and allocated 20 channels 
 
 The offline SM75 path is available as `ptx::assemble_sm75` with an explicitly selected `ptxas` executable. It compiles PTX and returns an owned cubin or the assembler diagnostics without opening a GPU context. The installed 12.0 assembler reproduced the expected CUDA ELF format and rejected invalid PTX. Its cubin bytes and timing reflect that assembler release.
 
+### Experimental TU117 allocations
+
+`Context::allocate` requests CPU-visible device or pinned host memory and
+registers an external GPU mapping with UVM. Live C1 acceptance is pending.
+See [the memory evidence and guarded test command](evidence/cuda/memory.md).
+These Rust buffers do not expose CUDA memory ABI symbols.
+
 ## CUDA export status
 
 The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds

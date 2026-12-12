@@ -1,6 +1,10 @@
 //! Native TU117 context resources for NVIDIA's Linux 595.112.07 kernel ABI.
 //! The context owns one idle compute channel and its RM/UVM mappings.
 
+mod memory;
+pub use memory::{Allocation, MemoryKind};
+use std::cell::RefCell;
+
 use crate::linux_backend;
 use crate::rm_backend::{RmClient, invoke};
 use std::ffi::{c_ulong, c_void};
@@ -34,6 +38,9 @@ pub enum ContextError {
     Driver(i32),
     UnsupportedDevice,
     InvalidDevice,
+    InvalidSize,
+    OutOfAddressSpace,
+    OutOfBounds,
     Io(&'static str, io::Error),
     Resource(&'static str, i32),
     Uvm(u32, u32),
@@ -135,9 +142,23 @@ fn uuid_bytes(uuid: &str) -> Result<[u8; 16]> {
     Ok(result)
 }
 
-fn cpu_map(rm: &RmClient, device: u32, memory: u32, minor: u32) -> Result<Mapping> {
+fn cpu_map(
+    rm: &RmClient,
+    owner: &DeviceConnection,
+    memory: u32,
+    size: usize,
+    kind: MemoryKind,
+) -> Result<Mapping> {
     let (client, control) = rm.root();
-    let fd = open_device(&format!("/dev/nvidia{minor}"))?;
+    // The vendor stages framebuffer maps on the GPU node with hSubDevice,
+    // and system memory maps on a fresh control fd with hDevice.
+    let (device, fd) = match kind {
+        MemoryKind::Device => (
+            owner.subdevice,
+            open_device(&format!("/dev/nvidia{}", owner.minor))?,
+        ),
+        MemoryKind::PinnedHost => (owner.gpu, open_device("/dev/nvidiactl")?),
+    };
     let flags = 0xc0000;
     rm.control(client, 0xd01, &mut [memory, flags, 0])
         .map_err(|e| ContextError::Resource("query map type", e))?;
@@ -147,7 +168,7 @@ fn cpu_map(rm: &RmClient, device: u32, memory: u32, minor: u32) -> Result<Mappin
     params.u32(0, client);
     params.u32(4, device);
     params.u32(8, memory);
-    params.u64(24, BACKING_SIZE as u64);
+    params.u64(24, size as u64);
     params.u32(44, flags);
     params.u32(48, fd.as_raw_fd() as u32);
     invoke(control, 0x4e, &mut params).map_err(|e| ContextError::Resource("stage GPU mmap", e))?;
@@ -159,18 +180,18 @@ fn cpu_map(rm: &RmClient, device: u32, memory: u32, minor: u32) -> Result<Mappin
     }
 
     // SAFETY: the driver staged this exact mapping on fd, at offset zero.
-    let ptr = unsafe { mmap(std::ptr::null_mut(), BACKING_SIZE, 3, 1, fd.as_raw_fd(), 0) };
+    let ptr = unsafe { mmap(std::ptr::null_mut(), size, 3, 1, fd.as_raw_fd(), 0) };
     if ptr as usize == usize::MAX {
         return Err(ContextError::Io(
-            "mmap GPFIFO/USERD",
+            "mmap RM memory",
             io::Error::last_os_error(),
         ));
     }
     let ptr = NonNull::new(ptr).ok_or(ContextError::UnsupportedDevice)?;
-    let mapping = Mapping {
-        ptr,
-        size: BACKING_SIZE,
-    };
+    let mapping = Mapping { ptr, size };
+    if kind == MemoryKind::PinnedHost {
+        return Ok(mapping);
+    }
     let mut update = Packet::<40>::zeroed();
     update.u32(0, client);
     update.u32(4, device);
@@ -277,6 +298,8 @@ impl ContextDevice {
             va: None,
             group: None,
             backing: None,
+            ranges: RefCell::default(),
+            deferred: RefCell::default(),
         };
         context.initialize()?;
         Ok(context)
@@ -293,6 +316,8 @@ pub struct Context {
     va: Option<u32>,
     group: Option<u32>,
     backing: Option<u32>,
+    ranges: RefCell<memory::Ranges>,
+    deferred: RefCell<Vec<u32>>,
 }
 
 impl Drop for Context {
@@ -306,6 +331,9 @@ impl Drop for Context {
             .rm
             .lock()
             .unwrap_or_else(|error| error.into_inner());
+        for object in self.deferred.get_mut().drain(..) {
+            let _ = rm.free(self.owner.gpu, object);
+        }
         for object in [self.group, self.backing, self.va].into_iter().flatten() {
             let _ = rm.free(self.owner.gpu, object);
         }
@@ -364,22 +392,16 @@ impl Context {
             )
             .map_err(|e| ContextError::Resource("GPFIFO/USERD backing", e))?;
         self.backing = Some(backing);
-        self.cpu = Some(cpu_map(&rm, device.subdevice, backing, device.minor)?);
+        self.cpu = Some(cpu_map(
+            &rm,
+            device,
+            backing,
+            BACKING_SIZE,
+            MemoryKind::Device,
+        )?);
 
-        let mut range = Packet::<24>::zeroed();
-        range.u64(0, RING_GPU_ADDRESS);
-        range.u64(8, BACKING_SIZE as u64);
-        uvm(uvm_fd, 0x49, &mut range, 16)?;
-        let mut map = Packet::<9264>::zeroed();
-        map.u64(0, RING_GPU_ADDRESS);
-        map.u64(8, BACKING_SIZE as u64);
-        map.bytes(24, &device.uuid);
-        map.u32(40, 1); // UvmGpuMappingType read/write.
-        map.u64(9240, 1);
-        map.u32(9248, rm_fd);
-        map.u32(9252, client);
-        map.u32(9256, backing);
-        uvm(uvm_fd, 0x21, &mut map, 9260)?;
+        memory::create_range(uvm_fd, RING_GPU_ADDRESS, BACKING_SIZE)?;
+        memory::map_range(uvm_fd, &rm, device, backing, RING_GPU_ADDRESS, BACKING_SIZE)?;
 
         let mut channel = Packet::<368>::zeroed();
         channel.u32(4, backing);
