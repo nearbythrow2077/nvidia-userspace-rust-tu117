@@ -71,8 +71,11 @@ a stable function handle for repeated lookup, 301 for a missing file and
 The native module holds the parsed image in host memory for the lifetime
 of its context or until unload. It supports multiple entries with the
 observed parameter layout. PTX beginning with a version directive goes
-through the installed /usr/bin/ptxas at -O3. Only register count and binary
-version attributes are implemented. Device code residency and synchronous cuLaunchKernel passed the
+through the installed /usr/bin/ptxas at -O3. The expanded PTX and cubin probe checks all 16 function attributes
+for the vector fixture. Both runs returned identical output, SHA-256 Evidence ID
+`ev_cb9d0aff4324639dde089df886c1ded6fe633985b33c0dec277b314382abd4e4`.
+The current limits cover ordinary unlinked TU117 kernels without launch bounds.
+Device code residency and synchronous cuLaunchKernel passed the
 [vector tests](compute.md). The [CUDA 12 runtime](tables.md) also loads multi-entry fatbins. Relocations remain open.
 
 ## TU117 device metadata

@@ -130,14 +130,20 @@ pub unsafe extern "C" fn cuFuncGetAttribute(
             .values()
             .find_map(|m| m.functions.get(&(function as usize)).map(|f| (&m.image, f)))
             .ok_or(INVALID_HANDLE)?;
+        let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
+        let regs = i32::from(kernel.registers);
         let value = match attr {
-            // CU_FUNC_ATTRIBUTE_NUM_REGS and CU_FUNC_ATTRIBUTE_BINARY_VERSION.
-            4 => {
-                cubin::Kernel::parse(image, &entry.name)
-                    .map_err(|_| INVALID_IMAGE)?
-                    .registers as i32
-            }
-            6 => i32::from(image[48]), // SM version in validated ELF e_flags
+            // Supported simple, unlinked TU117 kernels use bank zero and
+            // have no static shared allocation, private frame or clusters.
+            0 if (1..=64).contains(&regs) => 1024,
+            1..=3 => 0,
+            4 => regs,
+            5 => i32::from(image[50]), // virtual architecture in e_flags
+            6 => i32::from(image[48]),
+            7 => 0, // default cache mode
+            8 => 49152,
+            9 => -1, // default carveout
+            10..=15 => 0,
             _ => return Err(UNSUPPORTED),
         };
         // SAFETY: CUDA requires a writable int output slot.
