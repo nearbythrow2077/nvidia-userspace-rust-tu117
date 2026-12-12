@@ -81,3 +81,24 @@ python3 validation/verify_cuda_llama.py --vendor-interop --bin-dir "$bin" \
     --model "$HOME/Downloads/MiMo-V2.6-Distill-Qwen-9B-IQ2_M.gguf" \
     --layers 12 --outdir "target/llama-$(date +%s)"
 ```
+
+## Native CUDA0 elementwise tests
+
+```sh
+python3 validation/verify_cuda_ggml.py --bin-dir "$HOME/Projects/llama.cpp/build/bin" \
+    --outdir "target/ggml-$(date +%s)"
+```
+
+On the same VMM-enabled build, both drivers passed all 58 float32 ADD
+cases. The ordered list of successful cases has SHA-256 Evidence ID
+`ev_b5715f5e0062bb4a9486ab64855c36b7ddf8c000c2fd3324c3f0c5338c047fcf`.
+The runner checks successful libcuda opens via strace and compares case
+names and totals. It disables CUDA graph capture in both processes.
+The native process opened only the Rust driver.
+
+The first host abort in cudaFuncGetAttributes led to the expanded
+[attribute comparison](driver-abi.md). Graph capture also aborted on the
+host when enabled. The wider ADD filter reached a quantized matrix-vector
+kernel with 1536 bytes of static shared memory. The first Stories15M
+decode needed 128 dynamic shared bytes for RMS normalization. Both
+requests were rejected before submission. No GPU hang was observed.

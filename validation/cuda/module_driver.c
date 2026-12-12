@@ -29,11 +29,13 @@ int main(int argc, char **argv) {
         CHECK(cuModuleGetFunction(&fn, module, "vector_add"));
         CHECK(cuModuleGetFunction(&again, module, "vector_add"));
         if (!fn || fn != again) return 1;
-        int regs, sm;
-        CHECK(cuFuncGetAttribute(&regs, CU_FUNC_ATTRIBUTE_NUM_REGS, fn));
-        CHECK(cuFuncGetAttribute(&sm, CU_FUNC_ATTRIBUTE_BINARY_VERSION, fn));
-        printf("%s missing symbol %d registers %d SM %d\n",
-               i == 1 ? "cubin" : "ptx", missing, regs, sm);
+        printf("%s missing symbol %d attributes", i == 1 ? "cubin" : "ptx", missing);
+        for (int key = 0; key <= 15; ++key) {
+            int value = -42;
+            CHECK(cuFuncGetAttribute(&value, (CUfunction_attribute)key, fn));
+            printf(" %d", value);
+        }
+        putchar('\n');
         CHECK(cuModuleUnload(module));
     }
     CHECK(cuCtxDestroy(ctx));

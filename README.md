@@ -241,7 +241,8 @@ library. Work reached through procedure or table lookup is vendor execution.
 The [forwarded ggml-cuda tests](evidence/cuda/ggml-linkage.md) passed
 23,771 supported CUDA0 cases and matched vendor text generation with
 12 layers offloaded. The native build resolves all direct imports, including the eight
-virtual-memory calls. Complex kernel support is incomplete.
+virtual-memory calls. It passed 58/58 float32 ADD tests with graph capture
+disabled. Complex kernel support is incomplete.
 
 
 The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds
