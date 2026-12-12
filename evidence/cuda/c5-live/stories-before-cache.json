@@ -1,0 +1,35 @@
+{
+  "prompt": "Once upon a time",
+  "graphs_disabled": true,
+  "model": "stories15M-q4_0.gguf",
+  "model_sha256": "66967fbece6dbe97886593fdbb73589584927e29119ec31f08090732d1861739",
+  "llama_simple_sha256": "99d5709a94ef68419bec583b3c5f75b434316a13125a4e930873f10296164d2a",
+  "requested_layers": 99,
+  "driver_sha256": {
+    "vendor": "db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9",
+    "cuda": "02f6876aae275cd5f62ae52fea3530db7ef0ae21d1318ee0baf8e8cc97f16a6e"
+  },
+  "offloaded": 7,
+  "total": 7,
+  "buffer_mib": 12.56,
+  "decode_runs": 15,
+  "output_sha256": "be7cfd38e153f4d371e328009ea4333a723db492909750e9bc60a93374458858",
+  "decode_tokens_per_second": {
+    "vendor": [
+      1421.67,
+      1455.04,
+      1442.03,
+      1481.48
+    ],
+    "cuda": [
+      218.11,
+      217.29,
+      219.15,
+      212.75
+    ]
+  },
+  "medians": {
+    "vendor": 1448.5349999999999,
+    "cuda": 217.7
+  }
+}
