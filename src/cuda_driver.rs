@@ -7,6 +7,7 @@ mod lookup;
 mod module;
 mod streams;
 mod tables;
+mod vmm;
 use crate::cuda_context::{
     Allocation, Context, ContextDevice, ContextError, CopyQueue, MemoryKind,
 };
@@ -37,6 +38,7 @@ struct Session {
     libraries: BTreeMap<usize, usize>,
     scratch: Option<Buffer>,
     streams: streams::Streams,
+    vmm: vmm::Arena,
     storage: BTreeMap<usize, tables::Entry>,
 }
 
@@ -182,7 +184,7 @@ pub unsafe extern "C" fn cuMemAlloc_v2(out: *mut u64, bytes: usize) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn cuMemFree_v2(ptr: u64) -> i32 {
     current(|s| {
-        if s.host.values().any(|&base| base == ptr) {
+        if s.vmm.contains(ptr) || s.host.values().any(|&base| base == ptr) {
             return Err(INVALID);
         }
         s.device

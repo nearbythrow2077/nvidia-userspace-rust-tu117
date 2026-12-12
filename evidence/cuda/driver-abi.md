@@ -44,7 +44,7 @@ The loader test compares returned addresses with the expected symbol in
 each library, including the legacy and five-argument cuGetProcAddress ABIs.
 It also invokes cuDriverGetVersion through a resolved pointer and checks
 the owning file by device and inode. The [differential probe](../../validation/verify_cuda_lookup.py)
-passed 2166 comparisons against 595.112.07, including optional query output,
+passed 2454 comparisons against 595.112.07, including optional query output,
 invalid flags, out-of-range versions, missing names and output-slot changes.
 
 The native resolver exposes only implemented signatures. For example,
@@ -122,3 +122,23 @@ sequence number. Stream concurrency, timing, priority, capture and
 interprocess event semantics have no coverage here. Free memory is a live
 RM value. Tests compare bounds and total heap because free space changes
 with context allocations.
+
+## Virtual memory for the ggml pool
+
+The [CUDA VMM probe](../../validation/cuda/vmm.c) is part of
+`python3 validation/verify_cuda_device.py`. Minimum and recommended
+granularity were both 2 MiB. The test reserved a 32 GiB **virtual**
+interval, created two physical 2 MiB allocations and used RM-backed UVM
+mappings. One was filled, unmapped, then remapped one page higher. The
+handles were released before access was granted to the final mappings.
+Readback preserved both distinct GPU fill patterns. Unmapping both pages
+in one call and releasing the reservation succeeded. The 514-byte readback
+matched, SHA-256 Evidence ID
+`ev_176b60100f5e2c8b219b7e192295b38c82cb14e68cca8e047d666aa80dae6070`.
+
+This subset supports one device, whole allocation mappings, no export
+handles, zero address hint, one active mapping per physical allocation,
+and read/write access. A context-local allocator reserves high virtual
+addresses. cuMemMap creates the UVM range and cuMemSetAccess installs
+the mapping. Physical buffers still consume BAR1. Device copy operations
+spanning separate physical allocations are outside this probe.

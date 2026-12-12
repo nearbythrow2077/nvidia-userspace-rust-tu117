@@ -215,7 +215,7 @@ without loading libcuda. This Rust API is separate from the Driver API exports.
 ## CUDA export status
 
 `tools/build_cuda.sh` builds a separate Driver API target at
-`target/cuda/libcuda.so.1`. Its [60 scoped exports](evidence/cuda/driver-abi.md)
+`target/cuda/libcuda.so.1`. Its [68 scoped exports](evidence/cuda/driver-abi.md)
 cover metadata, versioned procedure lookup, initialization, a thread-local
 context stack, serialized streams and events, memory operations and SM75 module
 loading for multi-entry cubins and PTX. [Native kernel launch](evidence/cuda/compute.md)
@@ -240,8 +240,8 @@ checks that a procedure returned through this bridge belongs to the vendor
 library. Work reached through procedure or table lookup is vendor execution.
 The [forwarded ggml-cuda tests](evidence/cuda/ggml-linkage.md) passed
 23,771 supported CUDA0 cases and matched vendor text generation with
-12 layers offloaded. The native build still lacks eight direct imports
-for this VMM-enabled backend and support for complex kernels.
+12 layers offloaded. The native build resolves all direct imports, including the eight
+virtual-memory calls. Complex kernel support is incomplete.
 
 
 The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds

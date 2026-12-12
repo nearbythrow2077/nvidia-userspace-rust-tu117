@@ -13,9 +13,9 @@ LD_LIBRARY_PATH="$PWD/target/cuda" timeout -k 2s 15s ldd -r "$backend"
 LD_LIBRARY_PATH="$PWD/target/cuda-interop" timeout -k 2s 15s ldd -r "$backend"
 ```
 
-The native target resolves cuGetErrorString, cuDeviceGet and cuDeviceGetAttribute. Eight direct
-Driver API imports remain unresolved. The optional bridge resolves all
-eleven imports and forwards the following groups.
+Both targets resolved all eleven direct driver imports in ldd -r.
+The native [VMM test](driver-abi.md) exercised the eight pool calls.
+The optional bridge forwards the following groups.
 
 * cuDeviceGet and cuDeviceGetAttribute
 * cuMemAddressReserve and cuMemAddressFree
