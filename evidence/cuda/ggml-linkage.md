@@ -13,20 +13,71 @@ LD_LIBRARY_PATH="$PWD/target/cuda" timeout -k 2s 15s ldd -r "$backend"
 LD_LIBRARY_PATH="$PWD/target/cuda-interop" timeout -k 2s 15s ldd -r "$backend"
 ```
 
-The native target resolves cuGetErrorString. The other ten direct Driver
-API imports were unresolved. The optional bridge resolved all ten by
-exporting forwarding wrappers for the following groups.
+The native target resolves cuGetErrorString and cuDeviceGet. Nine direct
+Driver API imports remain unresolved. The optional bridge resolves all
+eleven imports and forwards the following groups.
 
 * cuDeviceGet and cuDeviceGetAttribute
 * cuMemAddressReserve and cuMemAddressFree
 * cuMemGetAllocationGranularity, cuMemCreate and cuMemRelease
 * cuMemMap, cuMemUnmap and cuMemSetAccess
 
-The loader test used the installed 12.0 SDK to query cuDriverGetVersion
-through cuGetProcAddress_v2. Both paths returned 13020. The bridge returned
-a pointer in the vendor ELF as verified by dladdr and device/inode comparison.
+The SDK lookup probe checked cuDriverGetVersion via cuGetProcAddress_v2.
+Vendor, native and bridge returned 13020. The native pointer belonged to
+the Rust ELF and the bridge pointer belonged to NVIDIA's ELF. See the
+[cudart trace](cudart.md) for the dynamic lookup requirements.
 
-These checks cover relocations and one CPU-only procedure lookup. Dynamic
-requests by libcudart, cuBLAS and cuBLASLt remain outside this inventory.
-The VMM calls have no live verification. No backend operation, model inference
-or performance result follows from successful linkage.
+## Forwarded workload results
+
+Linux 7.0.0-44-generic, TU117, NVIDIA 595.112.07, Intel display.
+Kernel execution in every successful workload below went through NVIDIA.
+The native build stops at cudaSetDevice in the shared runtime. No native
+ggml throughput measurement is available. No GPU hang or crash was observed.
+
+Both shared-cudart samples, vectorAdd and matrixMul, matched NVIDIA in the
+[bridge test](../../validation/verify_cuda_runtime.py). The CUDA0 ADD
+filter passed 180/180 supported cases. The full test-backend-ops run
+exited 0 with 23,771/23,771 supported cases passing. Another 6,999 cases
+reported unsupported. BLAS and CPU were skipped by the backend filter.
+The run included a q5_1 FlashAttention conversion to f16.
+
+[Results by operation](ggml-ops.tsv) have SHA-256 Evidence ID
+`ev_f3e79e4aa8f1def062e955672936d5bc749fe5a22d0d4b0c9499354c1d72e9e6`.
+Counts group the test output by operation before the first parenthesis,
+excluding backend summary lines. The full local log has SHA-256
+`e5817523ea28e31f3c2426441770b304c05d0abc0884e5311abd3f46d293da44`.
+
+The [inference comparison](llama-interop.json) has SHA-256 Evidence ID
+`ev_eee1ac80c3b89647a847704675883f1b3e844a643ea23db05f0bda3eed43771d`.
+The available IQ2_M model was MiMo V2.6 Distill Qwen 9B. Partial offload
+placed 12 of 33 layers on CUDA0 with a 1370.75 MiB model buffer.
+All eight runs produced byte-identical stdout beginning with
+“The capital of France is Paris.” The runner checked the initialized
+libcuda files in the loader log, offload and decode counts on each run.
+
+| Path | Median decode tokens/s across four runs |
+|---|---:|
+| NVIDIA directly | 6.02 |
+| Optional bridge | 5.97 |
+
+These short samples used 15 timed decode steps each, alternating which
+path ran first. CPU work and driver logging were present in both. The
+results cannot establish a speed difference or native C5 acceptance.
+
+## Reproduce the forwarded tests
+
+```sh
+set -e
+bin="$HOME/Projects/llama.cpp/build/bin"
+python3 validation/verify_cuda_runtime.py --vendor-interop
+for op in ADD all; do
+    set --
+    if [ "$op" = ADD ]; then set -- -o ADD; fi
+    PYTHONPATH=validation python3 -c 'from verify_cuda_memory import preflight; preflight()'
+    timeout -k 5s 20m env -u LD_PRELOAD LD_LIBRARY_PATH="$PWD/target/cuda-interop" \
+        stdbuf -oL "$bin/test-backend-ops" test -b CUDA0 "$@" >"target/ggml-$op.log" 2>&1
+done
+python3 validation/verify_cuda_llama.py --vendor-interop --bin-dir "$bin" \
+    --model "$HOME/Downloads/MiMo-V2.6-Distill-Qwen-9B-IQ2_M.gguf" \
+    --layers 12 --outdir "target/llama-$(date +%s)"
+```
