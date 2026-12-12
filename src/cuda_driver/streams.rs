@@ -7,7 +7,8 @@ const INVALID_HANDLE: i32 = 400;
 #[derive(Default)]
 pub(super) struct Streams {
     flags: BTreeMap<usize, u32>,
-    defaults: [std::cell::OnceCell<usize>; 2],
+    legacy: std::cell::OnceCell<usize>,
+    per_thread: RefCell<std::collections::HashMap<std::thread::ThreadId, usize>>,
     // Zero denotes an unrecorded (already complete) event. Otherwise the
     // value is the serial number of a completed channel fence.
     events: BTreeMap<usize, u64>,
@@ -16,8 +17,7 @@ pub(super) struct Streams {
 
 impl Streams {
     pub(super) fn validate(&self, stream: Handle) -> Result<()> {
-        // Null, legacy default and per-thread special handles. The whole
-        // context is thread-local in this implementation.
+        // Null, legacy default and per-thread special handles.
         if stream as usize <= 2 || self.flags.contains_key(&(stream as usize)) {
             Ok(())
         } else {
@@ -32,8 +32,16 @@ impl Streams {
         }
         // Null and CU_STREAM_LEGACY share an ID. The per-thread stream
         // has its own identity even though the same channel executes both.
-        let slot = usize::from(stream as usize == 2);
-        Ok(*self.defaults[slot].get_or_init(|| NEXT.fetch_add(1, Ordering::Relaxed)))
+        let new_id = || NEXT.fetch_add(1, Ordering::Relaxed);
+        if stream as usize == 2 {
+            Ok(*self
+                .per_thread
+                .borrow_mut()
+                .entry(std::thread::current().id())
+                .or_insert_with(new_id))
+        } else {
+            Ok(*self.legacy.get_or_init(new_id))
+        }
     }
 
     fn complete(&self, event: Handle) -> Result<()> {
@@ -266,11 +274,13 @@ pub(super) unsafe extern "C" fn stream_id(context: Handle, token: Handle, out: *
         }
         let id = token as usize;
         if !s.streams.flags.contains_key(&id)
+            && s.streams.legacy.get() != Some(&id)
             && !s
                 .streams
-                .defaults
-                .iter()
-                .any(|slot| slot.get() == Some(&id))
+                .per_thread
+                .borrow()
+                .values()
+                .any(|value| *value == id)
         {
             return Err(INVALID_HANDLE);
         }

@@ -4,41 +4,51 @@ use super::*;
 #[derive(Default)]
 struct Registry {
     sessions: BTreeMap<usize, Session>,
-    stack: Vec<usize>,
     primary: Option<usize>,
     retains: usize,
 }
 
+// SAFETY: All Rc owners (contexts, queues and allocations) are created
+// inside the registry and remain within its mutex. Their reference counts
+// and mapped command buffers are touched only while the lock is held.
+// CUDA storage keys and callback data are opaque process-wide C handles.
+unsafe impl Send for Registry {}
+
+static STATE: std::sync::LazyLock<std::sync::Mutex<Registry>> =
+    std::sync::LazyLock::new(Default::default);
 thread_local! {
-    static STATE: RefCell<Registry> = RefCell::default();
+    static STACK: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
 }
 
-fn with_state(call: impl FnOnce(&mut Registry) -> Result<()>) -> i32 {
+fn with_state(call: impl FnOnce(&mut Registry, &mut Vec<usize>) -> Result<()>) -> i32 {
     if DEVICE.get().is_none() {
         return NOT_INITIALIZED;
     }
-    // Cudart's exit handler can run after Rust TLS destruction.
-    STATE
-        .try_with(|state| {
+    // Borrow TLS first so reentrant calls from destructors cannot deadlock.
+    STACK
+        .try_with(|stack| {
             status((|| {
-                let mut state = state.try_borrow_mut().map_err(|_| BAD_CONTEXT)?;
-                call(&mut state)
+                let mut stack = stack.try_borrow_mut().map_err(|_| BAD_CONTEXT)?;
+                let mut state = STATE.lock().map_err(|_| BAD_CONTEXT)?;
+                // Another thread can release or destroy a previously bound context.
+                stack.retain(|id| state.sessions.contains_key(id));
+                call(&mut state, &mut stack)
             })())
         })
         .unwrap_or(4) // CUDA_ERROR_DEINITIALIZED
 }
 
 pub(super) fn current(call: impl FnOnce(&mut Session) -> Result<()>) -> i32 {
-    with_state(|s| {
-        let id = s.stack.last().ok_or(BAD_CONTEXT)?;
+    with_state(|s, stack| {
+        let id = stack.last().ok_or(BAD_CONTEXT)?;
         call(s.sessions.get_mut(id).ok_or(BAD_CONTEXT)?)
     })
 }
 
 pub(super) fn by_handle(id: usize, call: impl FnOnce(usize, &mut Session) -> Result<()>) -> i32 {
-    with_state(|s| {
+    with_state(|s, stack| {
         let id = if id == 0 {
-            *s.stack.last().ok_or(BAD_CONTEXT)?
+            *stack.last().ok_or(BAD_CONTEXT)?
         } else {
             id
         };
@@ -74,7 +84,6 @@ impl Registry {
 
     fn remove(&mut self, id: usize) -> Result<()> {
         self.sessions.remove(&id).ok_or(BAD_CONTEXT)?;
-        self.stack.retain(|x| *x != id);
         Ok(())
     }
 
@@ -94,7 +103,7 @@ unsafe fn write(out: *mut Handle, id: usize) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuCtxCreate_v2(out: *mut Handle, flags: u32, device: i32) -> i32 {
-    with_state(|s| {
+    with_state(|s, stack| {
         if out.is_null() {
             return Err(INVALID);
         }
@@ -105,7 +114,7 @@ pub unsafe extern "C" fn cuCtxCreate_v2(out: *mut Handle, flags: u32, device: i3
             return Err(UNSUPPORTED);
         }
         let id = s.create()?;
-        s.stack.push(id);
+        stack.push(id);
         unsafe { write(out, id) };
         Ok(())
     })
@@ -113,7 +122,7 @@ pub unsafe extern "C" fn cuCtxCreate_v2(out: *mut Handle, flags: u32, device: i3
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuCtxDestroy_v2(handle: Handle) -> i32 {
-    with_state(|s| {
+    with_state(|s, _| {
         if s.primary == Some(handle as usize) {
             return Err(BAD_CONTEXT);
         }
@@ -123,26 +132,26 @@ pub extern "C" fn cuCtxDestroy_v2(handle: Handle) -> i32 {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuCtxGetCurrent(out: *mut Handle) -> i32 {
-    with_state(|s| {
+    with_state(|_, stack| {
         if out.is_null() {
             return Err(INVALID);
         }
-        unsafe { write(out, s.stack.last().copied().unwrap_or(0)) };
+        unsafe { write(out, stack.last().copied().unwrap_or(0)) };
         Ok(())
     })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuCtxSetCurrent(handle: Handle) -> i32 {
-    with_state(|s| {
+    with_state(|s, stack| {
         if handle.is_null() {
-            s.stack.pop();
+            stack.pop();
         } else {
             let id = s.check(handle as usize)?;
-            if let Some(top) = s.stack.last_mut() {
+            if let Some(top) = stack.last_mut() {
                 *top = id;
             } else {
-                s.stack.push(id);
+                stack.push(id);
             }
         }
         Ok(())
@@ -163,27 +172,27 @@ pub unsafe extern "C" fn cuCtxGetDevice(out: *mut i32) -> i32 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuCtxPushCurrent_v2(handle: Handle) -> i32 {
-    with_state(|s| {
+    with_state(|s, stack| {
         let id = s.check(handle as usize)?;
-        s.stack.push(id);
+        stack.push(id);
         Ok(())
     })
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuCtxPopCurrent_v2(out: *mut Handle) -> i32 {
-    with_state(|s| {
+    with_state(|_, stack| {
         if out.is_null() {
             return Err(INVALID);
         }
-        let id = s.stack.pop().ok_or(BAD_CONTEXT)?;
+        let id = stack.pop().ok_or(BAD_CONTEXT)?;
         unsafe { write(out, id) };
         Ok(())
     })
 }
 
 pub(super) unsafe fn primary(out: *mut Handle, device: i32, retain: bool) -> i32 {
-    with_state(|s| {
+    with_state(|s, _| {
         if out.is_null() {
             return Err(INVALID);
         }
@@ -214,7 +223,7 @@ pub unsafe extern "C" fn cuDevicePrimaryCtxRetain(out: *mut Handle, device: i32)
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuDevicePrimaryCtxRelease(device: i32) -> i32 {
-    with_state(|s| {
+    with_state(|s, _| {
         if device != 0 {
             return Err(BAD_DEVICE);
         }
