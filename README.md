@@ -207,6 +207,22 @@ These Rust buffers do not expose CUDA memory ABI symbols.
 
 ## CUDA export status
 
+`tools/build_cuda.sh` builds a separate **metadata-only** Driver API target
+at `target/cuda/libcuda.so.1`. It exports cuDriverGetVersion, cuGetErrorName
+and cuGetErrorString. It has no cuInit, CUDA runtime support or vendor
+forwarding. Keep the loader path local to the process.
+
+```sh
+validation/verify_cuda_loader.sh
+LD_LIBRARY_PATH="$PWD/target/cuda" target/cuda/metadata
+```
+
+The loader test links a small C application against the installed SDK,
+checks the library selected by the loader on each run, compares its output,
+and runs the complete CPU-only CUDA metadata comparison on the scratch build.
+Do not install this file or export the path in your shell profile.
+
+
 The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds
 with the installed amd64 libcuda 595.112.07. To check it and repeat the
 CPU-only metadata comparison, run the following from the repository root.

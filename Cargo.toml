@@ -17,3 +17,8 @@ panic = "abort"
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
+
+# Isolated Driver API build. Keep the installed package and normal cdylib separate.
+[[example]]
+name = "cuda_driver"
+crate-type = ["cdylib"]
