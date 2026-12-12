@@ -76,7 +76,7 @@ for the vector fixture. Both runs returned identical output, SHA-256 Evidence ID
 `ev_cb9d0aff4324639dde089df886c1ded6fe633985b33c0dec277b314382abd4e4`.
 The current limits cover ordinary unlinked TU117 kernels without launch bounds.
 Device code residency and synchronous cuLaunchKernel passed the
-[vector tests](compute.md). The [CUDA 12 runtime](tables.md) also loads multi-entry fatbins. Relocations remain open.
+[vector tests](compute.md). The [CUDA 12 runtime](tables.md) also loads multi-entry fatbins. The [paired UMOV relocation subset](compute.md) supports initialized global tables.
 
 ## TU117 device metadata
 

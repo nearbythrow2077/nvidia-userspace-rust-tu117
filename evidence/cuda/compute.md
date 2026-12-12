@@ -115,3 +115,28 @@ bit. Rust copies it before the aligned program and rejects any relocations
 targeting it. The .nv.info record with format 4 and attribute 5 carried
 (64, 1, 1), matching cuFuncGetAttribute(0). The driver checks the total
 thread count across the three block dimensions before launch.
+
+## Initialized global lookups
+
+The IQ3_XXS variant in the ggml SM75 image references iq3xxs_grid, a
+1024-byte local object at offset 0x3c20 in .nv.global.init. cuobjdump
+identified paired R_CUDA_ABS32_LO_32 and R_CUDA_ABS32_HI_32 relocations
+(0x38 and 0x39) at text offsets 0x4f0 and 0x510. Both are zero-immediate
+UMOV instructions. A separate four-float test cubin (SHA-256 Evidence ID
+`ev_6b4ed1af45d97757a3a81fd3c9fab1cf6514787a8e0a4df861583df74e7b70f1`)
+had the pair at 0xa0 and 0xc0. Copying driver code through cuMemcpyDtoH
+returned error 1. Instead, changing instruction bytes 4–7 in an offline
+copy to 0x56789abc and 0x1234 gave those exact UMOV immediates in
+cuobjdump. The unmodified cubin returned 65 identical sums on both
+drivers. The driver checks target, symbol range, opcode, alignment and
+pair counts before patching. Other relocation types remain unsupported.
+
+[globals.cu](../../validation/cuda/globals.cu) verifies a shared initialized
+table across two functions and three successive reads. All 96 values
+matched, SHA-256 Evidence ID
+`ev_16b04ddd26bf6ed18bac0ad2b92ed96c4348cb5f4f4e568044b27806df63c0d5`.
+The IQ3_XXS ADD test with `--pattern '^type=iq3_xxs,n=256'` also matched
+via verify_cuda_ggml.py, SHA-256 Evidence ID
+`ev_3612fd259f52e47809e6124abbc01717da87c775b6f91a28e763a3e30c142bfe`.
+The larger IQ4_NL ADD test requested 57856 dynamic bytes. The 48 KiB
+guard refused it before submission, and ggml aborted on the host.

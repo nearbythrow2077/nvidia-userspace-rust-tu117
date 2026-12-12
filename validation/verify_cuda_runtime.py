@@ -22,9 +22,9 @@ def main():
     subprocess.run(["tools/build_cuda.sh", *flags], cwd=ROOT, check=True)
     out = ROOT / "target" / build
     samples = []
-    for name, options in [("vectorAdd", []), ("matrixMul", ["-DMATRIX_MUL"]), ("aggregate", []), ("shared", [])]:
+    for name, options in [("vectorAdd", []), ("matrixMul", ["-DMATRIX_MUL"]), ("aggregate", []), ("shared", []), ("globals", [])]:
         binary = out / name
-        source = name if name in ("aggregate", "shared") else "runtime"
+        source = name if name in ("aggregate", "shared", "globals") else "runtime"
         subprocess.run(["nvcc", "-ccbin", args.host_compiler, "--cudart", "shared",
                         "-arch=sm_75", *options, f"validation/cuda/{source}.cu",
                         "-o", binary], cwd=ROOT, check=True)

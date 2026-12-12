@@ -1,5 +1,5 @@
 //! Bounded ELF64 reader for simple SM75 ptxas kernels with scalar parameters.
-//! This extracts data for inspection. It performs no relocation or launch.
+//! Handles paired SM75 UMOV relocations into initialized global storage.
 
 use std::ops::Range;
 
@@ -76,6 +76,56 @@ impl<'a> Elf<'a> {
         })
     }
 
+    fn global_relocations(&self, rel: &[u8], text: &[u8]) -> Result<Globals<'a>> {
+        let (index, _, data) = self.section(".nv.global.init", 1)?;
+        let (_, _, symbols) = self.section(".symtab", 2)?;
+        let records = contents(self.data, rel)?;
+        if records.is_empty()
+            || !records.len().is_multiple_of(16)
+            || offset(rel, 56)? != 16
+            || !symbols.len().is_multiple_of(24)
+        {
+            return Err(Error::Metadata);
+        }
+        for h in self.sections.as_chunks::<64>().0 {
+            if matches!(word(h, 4)?, 4 | 9) && word(h, 44)? as usize == index {
+                return Err(Error::Unsupported);
+            }
+        }
+        let mut patches = std::collections::BTreeMap::new();
+        let mut pairs = std::collections::BTreeMap::<usize, [usize; 2]>::new();
+        for record in records.as_chunks::<16>().0 {
+            let at = offset(record, 0)?;
+            let kind = match word(record, 8)? {
+                0x38 => 0, // R_CUDA_ABS32_LO_32
+                0x39 => 1, // R_CUDA_ABS32_HI_32
+                _ => return Err(Error::Unsupported),
+            };
+            let sym = word(record, 12)? as usize;
+            let symbol = region(symbols, sym.checked_mul(24).ok_or(Error::Metadata)?, 24)?;
+            let start = offset(symbol, 8)?;
+            let len = offset(symbol, 16)?;
+            if symbol[4] != 1 || half(symbol, 6)? != index || len == 0 {
+                return Err(Error::Unsupported);
+            }
+            region(data, start, len)?;
+            let inst = region(text, at, 16)?;
+            // Only the zero-immediate, unpredicated UMOV encoding observed on SM75.
+            if !at.is_multiple_of(16)
+                || half(inst, 0)? != 0x7882
+                || word(inst, 4)? != 0
+                || patches.insert(at + 4, (start, kind)).is_some()
+            {
+                return Err(Error::Unsupported);
+            }
+            pairs.entry(sym).or_default()[kind] += 1;
+        }
+        if pairs.values().any(|p| p[0] != p[1]) {
+            return Err(Error::Metadata);
+        }
+        Ok(Globals { data, patches })
+    }
+
     fn section(&self, name: &str, kind: u32) -> Result<(usize, u32, &'a [u8])> {
         let mut found = None;
         for (index, header) in self.sections.as_chunks::<64>().0.iter().enumerate() {
@@ -133,12 +183,32 @@ pub fn single_entry(data: &[u8]) -> Result<&str> {
 }
 
 #[derive(Debug)]
+pub struct Globals<'a> {
+    pub data: &'a [u8],
+    patches: std::collections::BTreeMap<usize, (usize, usize)>,
+}
+
+impl Globals<'_> {
+    pub fn relocate(&self, text: &mut [u8], base: u64) -> Result<()> {
+        for (&at, &(start, kind)) in &self.patches {
+            let address = base.checked_add(start as u64).ok_or(Error::Metadata)?;
+            let value = (address >> (kind * 32)) as u32;
+            text.get_mut(at..at + 4)
+                .ok_or(Error::Metadata)?
+                .copy_from_slice(&value.to_le_bytes());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug)]
 pub struct Kernel<'a> {
     pub text: &'a [u8],
     pub registers: u8,
     pub shared_bytes: u32,
     pub constant2: &'a [u8],
     pub max_threads: Option<u32>,
+    pub globals: Option<Globals<'a>>,
     bank: &'a [u8],
     arguments: Vec<Range<usize>>,
 }
@@ -157,14 +227,14 @@ impl<'a> Kernel<'a> {
         {
             return Err(Error::InvalidElf);
         }
-        // Reject linked code and relocations until the loader can
-        // place them. Other kernels in the same translation unit may use them.
         let mut shared = None;
+        let mut globals = None;
         for h in elf.sections.as_chunks::<64>().0 {
             if word(h, 44)? as usize != index {
                 continue;
             }
             match word(h, 4)? {
+                9 if globals.is_none() => globals = Some(elf.global_relocations(h, text)?),
                 4 | 9 => return Err(Error::Unsupported),
                 8 => {
                     // SHT_NOBITS has no file-backed contents.
@@ -207,6 +277,7 @@ impl<'a> Kernel<'a> {
             shared_bytes: shared.unwrap_or_default(),
             constant2,
             max_threads,
+            globals,
             bank,
             arguments,
         })
@@ -317,6 +388,21 @@ pub fn sm75_image(mut records: &[u8]) -> Result<&[u8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paired_global_address_fields() {
+        let globals = Globals {
+            data: &[0; 32],
+            patches: [(4, (16, 0)), (20, (16, 1))].into(),
+        };
+        let mut text = [0xa5; 32];
+        globals.relocate(&mut text, 0x1234_ffff_fff0).unwrap();
+        assert_eq!(word(&text, 4), Ok(0));
+        assert_eq!(word(&text, 20), Ok(0x1235));
+        assert_eq!(word(&text, 0), Ok(0xa5a5a5a5));
+        assert!(globals.relocate(&mut text[..23], 0).is_err());
+        assert!(globals.relocate(&mut text, u64::MAX).is_err());
+    }
 
     #[test]
     fn fatbin_records() {
