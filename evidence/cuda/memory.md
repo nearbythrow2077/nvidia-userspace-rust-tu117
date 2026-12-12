@@ -1,4 +1,4 @@
-# TU117 memory mapping (C1, live validation pending)
+# TU117 memory mapping (C1, live mapping test passed)
 
 Evidence ID `ev_855392836d1ef437a6c1ef98689e1708fe1240471fc8f70ed0e537f7656068ad`
 is the SHA-256 of [the trace excerpt](memory.trace), extracted from existing
@@ -19,7 +19,7 @@ allocation attributes or establish parity with cuMemHostAlloc. The host request
 selects PCI, noncontiguous and cached using NV_MEMORY_ALLOCATION_PARAMS in
 the locally archived public 595.99.02 nvos.h (SHA-256
 `5786e4c046f08dd627f13760474599624d578325938fe269cb4321c2e3502c02`).
-Confirm these fields with a live allocation trace before claiming support.
+The host flags are a local choice. They differ from internal vendor buffers.
 The framebuffer request reuses the existing ring recipe.
 
 The installed 595.112.07 nvidia-uvm/uvm_ioctl.h (SHA-256
@@ -48,3 +48,15 @@ requires a separate C2 copy test.
 
 On 2026-12-12 both probes built. Preflight stopped at nvidia-smi exit 9 on
 7.0.0-44-generic before either child ran. No GPU hang or crash was observed.
+
+After installing the matching signed open modules, the same kernel and
+595.112.07 passed the one-byte probe and all 128 stress cases on 2026-12-12.
+The stress run compared 5,439,984 bytes. Rust issued 257 create/map pairs
+(including the context ring) and 256 explicit UVM frees. The vendor issued
+281 maps and 283 frees across 20 channels. No fd growth, libcuda mapping
+in the Rust process, hang or crash was observed.
+
+| Evidence ID (SHA-256) | Differential ioctl counts |
+|---|---|
+| `ev_5bd22108abed63e73c3984ea9c142630c95e6ef6aec8dd8d346e81efb219e5b9` | [one byte](c1-live/tiny.json) |
+| `ev_7d29cf339ac1ab73e597a0ca2f79a8e9c2e9245b27ce9d67d85debe2d0d26078` | [stress](c1-live/stress.json) |
