@@ -34,6 +34,7 @@ struct Session {
     device: BTreeMap<u64, RefCell<Buffer>>,
     host: BTreeMap<usize, u64>,
     modules: BTreeMap<usize, module::Module>,
+    scratch: Option<Buffer>,
 }
 
 fn status(result: Result<()>) -> i32 {
@@ -193,6 +194,7 @@ pub unsafe extern "C" fn cuCtxCreate_v2(out: *mut *mut c_void, flags: u32, devic
             device: BTreeMap::new(),
             host: BTreeMap::new(),
             modules: BTreeMap::new(),
+            scratch: None,
         })
     });
     // SAFETY: opaque tokens are compared as numbers and never dereferenced.

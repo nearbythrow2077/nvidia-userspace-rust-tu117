@@ -10,6 +10,8 @@ const VERSION_UNAVAILABLE: i32 = 2;
 fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
     let version = if version < 0 { 13020 } else { version };
     let (min, max, ptr) = match name {
+        b"cuLaunchKernel" if flags & 2 != 0 => return Err(VERSION_UNAVAILABLE),
+        b"cuLaunchKernel" => (4000, 13020, module::cuLaunchKernel as *mut c_void),
         b"cuModuleLoad" => (2000, 13020, module::cuModuleLoad as *mut c_void),
         b"cuModuleUnload" => (2000, 13020, module::cuModuleUnload as *mut c_void),
         b"cuModuleGetFunction" => (2000, 13020, module::cuModuleGetFunction as *mut c_void),
