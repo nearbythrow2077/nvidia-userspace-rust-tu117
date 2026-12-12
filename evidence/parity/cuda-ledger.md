@@ -2,7 +2,7 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. Native build: 30 NATIVE, 0 FORWARDED, 708 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 38 NATIVE, 0 FORWARDED, 700 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
 Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 memory, procedure and module lookup cases](../cuda/driver-abi.md). See [native launch coverage](../cuda/compute.md). The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
@@ -49,9 +49,9 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuCtxFromGreenCtx` | T | MISSING | MISSING |
 | `cuCtxGetApiVersion` | T | MISSING | MISSING |
 | `cuCtxGetCacheConfig` | T | MISSING | MISSING |
-| `cuCtxGetCurrent` | T | MISSING | MISSING |
+| `cuCtxGetCurrent` | T | NATIVE | MISSING |
 | `cuCtxGetDevResource` | T | MISSING | MISSING |
-| `cuCtxGetDevice` | T | MISSING | MISSING |
+| `cuCtxGetDevice` | T | NATIVE | MISSING |
 | `cuCtxGetDevice_v2` | T | MISSING | MISSING |
 | `cuCtxGetExecAffinity` | T | MISSING | MISSING |
 | `cuCtxGetFlags` | T | MISSING | MISSING |
@@ -60,13 +60,13 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuCtxGetSharedMemConfig` | T | MISSING | MISSING |
 | `cuCtxGetStreamPriorityRange` | T | MISSING | MISSING |
 | `cuCtxPopCurrent` | T | MISSING | MISSING |
-| `cuCtxPopCurrent_v2` | T | MISSING | MISSING |
+| `cuCtxPopCurrent_v2` | T | NATIVE | MISSING |
 | `cuCtxPushCurrent` | T | MISSING | MISSING |
-| `cuCtxPushCurrent_v2` | T | MISSING | MISSING |
+| `cuCtxPushCurrent_v2` | T | NATIVE | MISSING |
 | `cuCtxRecordEvent` | T | MISSING | MISSING |
 | `cuCtxResetPersistingL2Cache` | T | MISSING | MISSING |
 | `cuCtxSetCacheConfig` | T | MISSING | MISSING |
-| `cuCtxSetCurrent` | T | MISSING | MISSING |
+| `cuCtxSetCurrent` | T | NATIVE | MISSING |
 | `cuCtxSetFlags` | T | MISSING | MISSING |
 | `cuCtxSetLimit` | T | MISSING | MISSING |
 | `cuCtxSetSharedMemConfig` | T | MISSING | MISSING |
@@ -102,11 +102,11 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuDeviceGetUuid_v2` | T | NATIVE | MISSING |
 | `cuDeviceGraphMemTrim` | T | MISSING | MISSING |
 | `cuDevicePrimaryCtxGetState` | T | MISSING | MISSING |
-| `cuDevicePrimaryCtxRelease` | T | MISSING | MISSING |
-| `cuDevicePrimaryCtxRelease_v2` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxRelease` | T | NATIVE | MISSING |
+| `cuDevicePrimaryCtxRelease_v2` | T | NATIVE | MISSING |
 | `cuDevicePrimaryCtxReset` | T | MISSING | MISSING |
 | `cuDevicePrimaryCtxReset_v2` | T | MISSING | MISSING |
-| `cuDevicePrimaryCtxRetain` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxRetain` | T | NATIVE | MISSING |
 | `cuDevicePrimaryCtxSetFlags` | T | MISSING | MISSING |
 | `cuDevicePrimaryCtxSetFlags_v2` | T | MISSING | MISSING |
 | `cuDeviceRegisterAsyncNotification` | T | MISSING | MISSING |

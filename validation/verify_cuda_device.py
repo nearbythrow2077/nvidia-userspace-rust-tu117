@@ -40,6 +40,34 @@ def probe(path):
         call("cuDeviceGetAttribute", ct.byref(value), key, 0)
         attributes[key] = value.value
     result["attributes"] = attributes
+    first, second, active = ct.c_void_p(), ct.c_void_p(), ct.c_void_p()
+    current = []
+
+    def record():
+        call("cuCtxGetCurrent", ct.byref(active))
+        current.append("empty" if not active.value else "primary" if active.value == first.value else "other")
+
+    record()
+    call("cuDevicePrimaryCtxRetain", ct.byref(first), 0)
+    call("cuDevicePrimaryCtxRetain", ct.byref(second), 0)
+    if not first.value or first.value != second.value:
+        raise SystemExit("Primary handle changed")
+    record()
+    call("cuCtxSetCurrent", first)
+    record()
+    dev = ct.c_int(-1)
+    call("cuCtxGetDevice", ct.byref(dev))
+    call("cuCtxPushCurrent_v2", second)
+    call("cuCtxPopCurrent_v2", ct.byref(active))
+    if active.value != first.value or dev.value != 0:
+        raise SystemExit("Unexpected context binding")
+    record()
+    call("cuDevicePrimaryCtxRelease", 0)
+    call("cuCtxSynchronize")
+    call("cuCtxSetCurrent", None)
+    record()
+    call("cuDevicePrimaryCtxRelease_v2", 0)
+    result["bindings"] = current
     print(json.dumps(result, sort_keys=True))
 
 

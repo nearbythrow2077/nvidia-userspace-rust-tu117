@@ -10,6 +10,16 @@ const VERSION_UNAVAILABLE: i32 = 2;
 fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
     let version = if version < 0 { 13020 } else { version };
     let (min, max, ptr) = match name {
+        b"cuDevicePrimaryCtxRetain" => (7000, 13020, cuDevicePrimaryCtxRetain as *mut c_void),
+        b"cuDevicePrimaryCtxRelease" if version <= 10999 => {
+            (7000, 10999, cuDevicePrimaryCtxRelease as *mut c_void)
+        }
+        b"cuDevicePrimaryCtxRelease" => (11000, 13020, cuDevicePrimaryCtxRelease_v2 as *mut c_void),
+        b"cuCtxSetCurrent" => (4000, 13020, cuCtxSetCurrent as *mut c_void),
+        b"cuCtxGetCurrent" => (4000, 13020, cuCtxGetCurrent as *mut c_void),
+        b"cuCtxGetDevice" if version <= 12999 => (2000, 12999, cuCtxGetDevice as *mut c_void),
+        b"cuCtxPushCurrent" => (4000, 13020, cuCtxPushCurrent_v2 as *mut c_void),
+        b"cuCtxPopCurrent" => (4000, 13020, cuCtxPopCurrent_v2 as *mut c_void),
         b"cuDeviceGetName" => (2000, 13020, device::cuDeviceGetName as *mut c_void),
         b"cuDeviceTotalMem" => (3020, 13020, device::cuDeviceTotalMem_v2 as *mut c_void),
         b"cuDeviceGetUuid" if version <= 11039 => {

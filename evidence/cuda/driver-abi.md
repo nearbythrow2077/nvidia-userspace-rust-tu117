@@ -44,7 +44,7 @@ The loader test compares returned addresses with the expected symbol in
 each library, including the legacy and five-argument cuGetProcAddress ABIs.
 It also invokes cuDriverGetVersion through a resolved pointer and checks
 the owning file by device and inode. The [differential probe](../../validation/verify_cuda_lookup.py)
-passed 1086 comparisons against 595.112.07, including optional query output,
+passed 1374 comparisons against 595.112.07, including optional query output,
 invalid flags, out-of-range versions, missing names and output-slot changes.
 
 The native resolver exposes only implemented signatures. For example,
@@ -91,3 +91,15 @@ driver and host configuration gated by ContextDevice::open. They describe
 hardware capabilities. Features such as memory pools still require API
 implementations, as recorded in the ledger. Rerun the probe on configuration
 changes. It compares UUID digests in memory without publishing the UUID.
+
+## Primary context and current-context bindings
+
+The extended device probe's SHA-256 Evidence ID is
+`ev_874dfdf5f68ad8c7136e311308939aba2701948a8613e1a55dbaa98fcc1dc038`.
+Two retains returned the same primary handle without changing the current
+context. After setting it current, push/pop preserved the original binding
+and cuCtxGetDevice returned zero. The context synchronized after a legacy
+release, detached on a null set and was released through the v2 ABI.
+The separate 195-grid test with explicit context creation still matched.
+Ownership remains thread-local. Cross-thread primary sharing and migration
+are outside this validation.
