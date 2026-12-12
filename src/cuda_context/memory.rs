@@ -7,6 +7,7 @@ use super::{
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::os::fd::AsRawFd;
+use std::time::{Duration, Instant};
 
 // Policy for this 4 GiB board. Leave the ring and GR registration window
 // below the arena. GPU addresses are independent of Linux mmap addresses.
@@ -176,6 +177,31 @@ impl Allocation<'_> {
             *byte = unsafe { ptr.add(offset + i).read_volatile() };
         }
         Ok(())
+    }
+
+    /// Poll a dedicated, aligned one-word semaphore on this CPU mapping.
+    /// The caller must arrange a fresh payload before each release. A timeout
+    /// does not cancel work or authorize buffer reuse.
+    pub fn wait_for_word(&self, offset: usize, payload: u32, timeout: Duration) -> Result<()> {
+        self.check(offset, 4)?;
+        if !offset.is_multiple_of(4) {
+            return Err(ContextError::Unaligned);
+        }
+        let base = self.cpu.as_ref().unwrap().ptr.cast::<u8>().as_ptr();
+        let start = Instant::now();
+        loop {
+            // SAFETY: mmap is page aligned and the checked offset addresses a
+            // complete aligned word. Read in one access, never byte by byte.
+            let word = unsafe { base.add(offset).cast::<u32>().read_volatile() };
+            if word == payload {
+                std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
+                return Ok(());
+            }
+            if start.elapsed() >= timeout {
+                return Err(ContextError::Timeout);
+            }
+            std::thread::yield_now();
+        }
     }
 
     /// Report teardown errors to the caller. Drop also cleans up on early exit.
