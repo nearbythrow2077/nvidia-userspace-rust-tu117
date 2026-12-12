@@ -16,8 +16,11 @@ def main():
     args = parser.parse_args()
     capture = json.loads((Path(__file__).resolve().parents[1] / 'evidence/cuda/capture.json').read_text())
     original_digest = hashlib.file_digest(args.original.open('rb'), 'sha256').hexdigest()
-    if original_digest != capture['source_sha256']:
-        raise SystemExit('Original library differs from the captured build; recapture and review before verification.')
+    # The corpus includes the captured 595.99.02 codes. Compare both builds
+    # directly through public functions, without reusing private offsets.
+    tu117_digest = 'db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9'
+    if original_digest not in (capture['source_sha256'], tu117_digest):
+        raise SystemExit('Original library differs from the reviewed builds; recapture and review before verification.')
     original = ctypes.CDLL(str(args.original.resolve()))
     rewritten = ctypes.CDLL(str(args.library.resolve()))
     random_generator = random.Random(0x5959902)

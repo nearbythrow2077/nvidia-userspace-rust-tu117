@@ -10,7 +10,12 @@ def main():
     parser.add_argument('--library',type=Path,default=ROOT/'bin/libnvidia_userspace_re.so')
     parser.add_argument('--outdir',type=Path,required=True,help='New directory for this run')
     parser.add_argument('--with-live',action='store_true',help='Also validate NVML against actual NVIDIA device access and owned child fixtures')
+    parser.add_argument('--reference-dir',type=Path,help='Directory of pinned 595.99.02 libraries for the offline suite')
     args=parser.parse_args()
+    if args.reference_dir and args.with_live:
+        parser.error('--reference-dir only supports the offline suite')
+    references = {'cuda':'cuda', 'nvml':'nvidia-ml', 'nvml_devices':'nvidia-ml',
+                  'nvenc':'nvidia-encode', 'opticalflow':'nvidia-opticalflow', 'tls':'nvidia-tls'}
     library=args.library.resolve(strict=True)
     args.outdir.mkdir()  # Refuse to overwrite any prior validation run.
     outdir=args.outdir.resolve()
@@ -43,6 +48,9 @@ def main():
     results=[]
     for component,arguments in commands:
         command=[sys.executable,str(ROOT/f'validation/verify_{component}.py'),*arguments]
+        if args.reference_dir:
+            reference = args.reference_dir / f'lib{references[component]}.so.595.99.02'
+            command.extend(['--original', str(reference.resolve(strict=True))])
         result=subprocess.run(command,cwd=ROOT,capture_output=True,text=True)
         report = Path(arguments[-1]).name
         label = Path(report).stem

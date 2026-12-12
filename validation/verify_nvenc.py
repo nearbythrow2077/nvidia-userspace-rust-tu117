@@ -43,11 +43,12 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--library',required=True,type=Path,help='built Rust cdylib')
     ap.add_argument('--out',type=Path,help='write JSON validation report; refuses overwrite')
+    ap.add_argument('--original',type=Path,default=ORIGINAL)
     args=ap.parse_args()
-    data=ORIGINAL.read_bytes()
+    data=args.original.read_bytes()
     original_digest=hashlib.sha256(data).hexdigest()
     assert original_digest==EXPECTED_SHA256, 'original library changed; static analysis must be repeated'
-    original=ctypes.CDLL(str(ORIGINAL))
+    original=ctypes.CDLL(str(args.original))
     rebuilt_path=args.library.resolve(strict=True)
     rebuilt=ctypes.CDLL(str(rebuilt_path))
     original_query=original.NvEncodeAPIGetMaxSupportedVersion
@@ -113,7 +114,7 @@ def main():
                 create_rejections.append({'packed_version':hex(packed),'status':status,'buffer_unchanged':True})
     report={
         'status':'passed',
-        'original_path':str(ORIGINAL),'original_sha256':original_digest,
+        'original_path':str(args.original),'original_sha256':original_digest,
         'rebuilt_path':str(rebuilt_path),'rebuilt_sha256':hashlib.sha256(rebuilt_path.read_bytes()).hexdigest(),
         'max_supported_version':{'value':0xD0,'major':13,'minor':0,'nonnull_cases':query_cases,'null_cases':1,'sentinels_unchanged':True},
         'version_decoder':{'elf_virtual_address':hex(DECODER_VA),'analyzed_bytes_sha256':hashlib.sha256(code).hexdigest(),'packed_inputs':decoder_cases,'null_output_cases':decoder_cases,'unaligned_output_cases':decoder_cases,'matched_original':True},
