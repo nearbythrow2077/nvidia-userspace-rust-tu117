@@ -1,5 +1,5 @@
 //! TU117 C5C0 QMD v2.3. Field numbers and initial state are recorded in
-//! evidence/cuda/compute.md. Only constant bank 0 and a single grid.
+//! evidence/cuda/compute.md. Constant banks 0 and 2, one grid.
 use super::{COMPUTE, EncodeError, PushBuffer, check_range};
 
 // Both generic pointer windows are outside the context's allocation arena.
@@ -20,6 +20,7 @@ pub struct Grid {
     pub program_bytes: u32,
     pub constant: u64,
     pub constant_bytes: u32,
+    pub constant2: Option<(u64, u32)>,
 }
 
 impl Grid {
@@ -80,6 +81,18 @@ impl Grid {
         q[31] = (0x73 << 24) | (prefetch << 9) | (self.program >> 40) as u32;
         q[32] = self.constant as u32;
         q[33] = (self.constant >> 32) as u32 | (1 << 18) | (self.constant_bytes.div_ceil(16) << 19);
+        if let Some((address, size)) = self.constant2 {
+            if !(1..=65536).contains(&size) {
+                return Err(EncodeError::Length);
+            }
+            check_range(address, size)?;
+            if !address.is_multiple_of(256) {
+                return Err(EncodeError::Alignment);
+            }
+            q[20] |= 1 << 2;
+            q[36] = address as u32;
+            q[37] = (address >> 32) as u32 | (size.div_ceil(16) << 19);
+        }
         q[48] = self.program as u32;
         q[49] = (self.program >> 32) as u32;
         Ok(q)
@@ -172,6 +185,7 @@ mod tests {
             program_bytes: 9 * 256,
             constant: 0x7abd_7e22_0000,
             constant_bytes: 0x1890,
+            constant2: None,
         }
     }
     #[test]
@@ -195,6 +209,16 @@ mod tests {
         expected[36..38].fill(0);
         expected[48..50].fill(0);
         assert_eq!(&packet[1..], expected);
+    }
+    #[test]
+    fn constant_bank_two() {
+        let mut g = captured();
+        g.constant2 = Some((0x745c_9ea3_e500, 16));
+        let q = g.descriptor(4, 1).unwrap();
+        assert_eq!(q[20] & 0xff, 5);
+        assert_eq!(&q[36..38], &[0x9ea3e500, 0x0008745c]);
+        g.constant2 = Some((0x100, 65537));
+        assert!(g.descriptor(4, 1).is_err());
     }
     #[test]
     fn shared_storage_fields() {

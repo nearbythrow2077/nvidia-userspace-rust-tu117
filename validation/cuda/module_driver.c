@@ -36,6 +36,14 @@ int main(int argc, char **argv) {
             printf(" %d", value);
         }
         putchar('\n');
+        CUfunction_attribute key = CU_FUNC_ATTRIBUTE_MAX_DYNAMIC_SHARED_SIZE_BYTES;
+        int sizes[] = {-1, 0, 128, 49152, 65536, 65537};
+        for (unsigned j = 0; j < sizeof(sizes)/sizeof(sizes[0]); ++j) {
+            int current = -1;
+            CUresult status = cuFuncSetAttribute(fn, key, sizes[j]);
+            CHECK(cuFuncGetAttribute(&current, key, again));
+            printf("dynamic %d result %d now %d\n", sizes[j], status, current);
+        }
         CHECK(cuModuleUnload(module));
     }
     CHECK(cuCtxDestroy(ctx));
