@@ -6,6 +6,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = Path("/usr/lib/x86_64-linux-gnu/libcuda.so.595.112.07")
 CASES = {
+    "cuMemGetInfo_v2": 3020,
+    "cuStreamCreate": 2000,
+    "cuStreamGetFlags": 5050,
+    "cuStreamQuery": 2000,
+    "cuStreamWaitEvent": 3020,
+    "cuStreamSynchronize": 2000,
+    "cuStreamDestroy_v2": 4000,
+    "cuEventCreate": 2000,
+    "cuEventDestroy_v2": 4000,
+    "cuEventRecord": 2000,
+    "cuEventQuery": 2000,
+    "cuEventSynchronize": 2000,
+    "cuMemcpyHtoDAsync_v2": 3020,
+    "cuMemcpyDtoHAsync_v2": 3020,
+    "cuMemcpyDtoDAsync_v2": 3020,
+    "cuMemsetD8Async": 3020,
     "cuLibraryLoadData": 12000,
     "cuLibraryGetModule": 12000,
     "cuLibraryUnload": 12000,

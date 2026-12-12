@@ -9,6 +9,22 @@ ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "evidence/parity/cuda-ledger.md"
 METADATA = {"cuDriverGetVersion", "cuGetErrorName", "cuGetErrorString"}
 NATIVE = METADATA | {
+    "cuMemGetInfo_v2",
+    "cuStreamCreate",
+    "cuStreamGetFlags",
+    "cuStreamQuery",
+    "cuStreamWaitEvent",
+    "cuStreamSynchronize",
+    "cuStreamDestroy_v2",
+    "cuEventCreate",
+    "cuEventDestroy_v2",
+    "cuEventRecord",
+    "cuEventQuery",
+    "cuEventSynchronize",
+    "cuMemcpyHtoDAsync_v2",
+    "cuMemcpyDtoHAsync_v2",
+    "cuMemcpyDtoDAsync_v2",
+    "cuMemsetD8Async",
     "cuLibraryLoadData",
     "cuLibraryGetModule",
     "cuLibraryUnload",

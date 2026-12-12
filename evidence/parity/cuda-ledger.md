@@ -2,7 +2,7 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. Native build: 43 NATIVE, 0 FORWARDED, 695 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 59 NATIVE, 0 FORWARDED, 679 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
 Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 memory, procedure and module lookup cases](../cuda/driver-abi.md). See [native launch](../cuda/compute.md) and [shared runtime](../cuda/tables.md) coverage. The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
@@ -127,17 +127,17 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuEGLStreamProducerDisconnect` | T | MISSING | MISSING |
 | `cuEGLStreamProducerPresentFrame` | T | MISSING | MISSING |
 | `cuEGLStreamProducerReturnFrame` | T | MISSING | MISSING |
-| `cuEventCreate` | T | MISSING | MISSING |
+| `cuEventCreate` | T | NATIVE | MISSING |
 | `cuEventDestroy` | T | MISSING | MISSING |
-| `cuEventDestroy_v2` | T | MISSING | MISSING |
+| `cuEventDestroy_v2` | T | NATIVE | MISSING |
 | `cuEventElapsedTime` | T | MISSING | MISSING |
 | `cuEventElapsedTime_v2` | T | MISSING | MISSING |
-| `cuEventQuery` | T | MISSING | MISSING |
-| `cuEventRecord` | T | MISSING | MISSING |
+| `cuEventQuery` | T | NATIVE | MISSING |
+| `cuEventRecord` | T | NATIVE | MISSING |
 | `cuEventRecordWithFlags` | T | MISSING | MISSING |
 | `cuEventRecordWithFlags_ptsz` | T | MISSING | MISSING |
 | `cuEventRecord_ptsz` | T | MISSING | MISSING |
-| `cuEventSynchronize` | T | MISSING | MISSING |
+| `cuEventSynchronize` | T | NATIVE | MISSING |
 | `cuExternalMemoryGetMappedBuffer` | T | MISSING | MISSING |
 | `cuExternalMemoryGetMappedMipmappedArray` | T | MISSING | MISSING |
 | `cuFlushGPUDirectRDMAWrites` | T | MISSING | MISSING |
@@ -388,7 +388,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMemGetDefaultMemPool` | T | MISSING | MISSING |
 | `cuMemGetHandleForAddressRange` | T | MISSING | MISSING |
 | `cuMemGetInfo` | T | MISSING | MISSING |
-| `cuMemGetInfo_v2` | T | MISSING | MISSING |
+| `cuMemGetInfo_v2` | T | NATIVE | MISSING |
 | `cuMemGetMemPool` | T | MISSING | MISSING |
 | `cuMemHostAlloc` | T | NATIVE | MISSING |
 | `cuMemHostGetDevicePointer` | T | MISSING | MISSING |
@@ -474,13 +474,13 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMemcpyDtoA_v2_ptds` | T | MISSING | MISSING |
 | `cuMemcpyDtoD` | T | MISSING | MISSING |
 | `cuMemcpyDtoDAsync` | T | MISSING | MISSING |
-| `cuMemcpyDtoDAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpyDtoDAsync_v2` | T | NATIVE | MISSING |
 | `cuMemcpyDtoDAsync_v2_ptsz` | T | MISSING | MISSING |
 | `cuMemcpyDtoD_v2` | T | NATIVE | MISSING |
 | `cuMemcpyDtoD_v2_ptds` | T | MISSING | MISSING |
 | `cuMemcpyDtoH` | T | MISSING | MISSING |
 | `cuMemcpyDtoHAsync` | T | MISSING | MISSING |
-| `cuMemcpyDtoHAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpyDtoHAsync_v2` | T | NATIVE | MISSING |
 | `cuMemcpyDtoHAsync_v2_ptsz` | T | MISSING | MISSING |
 | `cuMemcpyDtoH_v2` | T | NATIVE | MISSING |
 | `cuMemcpyDtoH_v2_ptds` | T | MISSING | MISSING |
@@ -492,7 +492,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMemcpyHtoA_v2_ptds` | T | MISSING | MISSING |
 | `cuMemcpyHtoD` | T | MISSING | MISSING |
 | `cuMemcpyHtoDAsync` | T | MISSING | MISSING |
-| `cuMemcpyHtoDAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpyHtoDAsync_v2` | T | NATIVE | MISSING |
 | `cuMemcpyHtoDAsync_v2_ptsz` | T | MISSING | MISSING |
 | `cuMemcpyHtoD_v2` | T | NATIVE | MISSING |
 | `cuMemcpyHtoD_v2_ptds` | T | MISSING | MISSING |
@@ -529,7 +529,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMemsetD32_v2` | T | MISSING | MISSING |
 | `cuMemsetD32_v2_ptds` | T | MISSING | MISSING |
 | `cuMemsetD8` | T | MISSING | MISSING |
-| `cuMemsetD8Async` | T | MISSING | MISSING |
+| `cuMemsetD8Async` | T | NATIVE | MISSING |
 | `cuMemsetD8Async_ptsz` | T | MISSING | MISSING |
 | `cuMemsetD8_v2` | T | NATIVE | MISSING |
 | `cuMemsetD8_v2_ptds` | T | MISSING | MISSING |
@@ -597,10 +597,10 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuStreamBeginCapture_v2_ptsz` | T | MISSING | MISSING |
 | `cuStreamCopyAttributes` | T | MISSING | MISSING |
 | `cuStreamCopyAttributes_ptsz` | T | MISSING | MISSING |
-| `cuStreamCreate` | T | MISSING | MISSING |
+| `cuStreamCreate` | T | NATIVE | MISSING |
 | `cuStreamCreateWithPriority` | T | MISSING | MISSING |
 | `cuStreamDestroy` | T | MISSING | MISSING |
-| `cuStreamDestroy_v2` | T | MISSING | MISSING |
+| `cuStreamDestroy_v2` | T | NATIVE | MISSING |
 | `cuStreamEndCapture` | T | MISSING | MISSING |
 | `cuStreamEndCaptureToCig` | T | MISSING | MISSING |
 | `cuStreamEndCaptureToCig_ptsz` | T | MISSING | MISSING |
@@ -621,7 +621,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuStreamGetDevResource_ptsz` | T | MISSING | MISSING |
 | `cuStreamGetDevice` | T | MISSING | MISSING |
 | `cuStreamGetDevice_ptsz` | T | MISSING | MISSING |
-| `cuStreamGetFlags` | T | MISSING | MISSING |
+| `cuStreamGetFlags` | T | NATIVE | MISSING |
 | `cuStreamGetFlags_ptsz` | T | MISSING | MISSING |
 | `cuStreamGetGreenCtx` | T | MISSING | MISSING |
 | `cuStreamGetId` | T | MISSING | MISSING |
@@ -630,17 +630,17 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuStreamGetPriority_ptsz` | T | MISSING | MISSING |
 | `cuStreamIsCapturing` | T | MISSING | MISSING |
 | `cuStreamIsCapturing_ptsz` | T | MISSING | MISSING |
-| `cuStreamQuery` | T | MISSING | MISSING |
+| `cuStreamQuery` | T | NATIVE | MISSING |
 | `cuStreamQuery_ptsz` | T | MISSING | MISSING |
 | `cuStreamSetAttribute` | T | MISSING | MISSING |
 | `cuStreamSetAttribute_ptsz` | T | MISSING | MISSING |
-| `cuStreamSynchronize` | T | MISSING | MISSING |
+| `cuStreamSynchronize` | T | NATIVE | MISSING |
 | `cuStreamSynchronize_ptsz` | T | MISSING | MISSING |
 | `cuStreamUpdateCaptureDependencies` | T | MISSING | MISSING |
 | `cuStreamUpdateCaptureDependencies_ptsz` | T | MISSING | MISSING |
 | `cuStreamUpdateCaptureDependencies_v2` | T | MISSING | MISSING |
 | `cuStreamUpdateCaptureDependencies_v2_ptsz` | T | MISSING | MISSING |
-| `cuStreamWaitEvent` | T | MISSING | MISSING |
+| `cuStreamWaitEvent` | T | NATIVE | MISSING |
 | `cuStreamWaitEvent_ptsz` | T | MISSING | MISSING |
 | `cuStreamWaitValue32` | T | MISSING | MISSING |
 | `cuStreamWaitValue32_ptsz` | T | MISSING | MISSING |

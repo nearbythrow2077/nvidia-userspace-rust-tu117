@@ -111,16 +111,17 @@ def main():
         a, b = map(json.loads, results)
         raise SystemExit(f"Device probe differed in {[key for key in a if a[key] != b[key]]}")
     print("Device metadata matched", hashlib.sha256(results[0]).hexdigest())
-    probe_binary = ROOT / "target/cuda/properties"
-    subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "validation/cuda/properties.c",
-                    "-lcudart", "-o", probe_binary], cwd=ROOT, check=True)
-    properties = []
-    for lib in (ORACLE, candidate):
-        preflight()
-        properties.append(checked([probe_binary], env=dict(env, LD_LIBRARY_PATH=str(lib.parent))))
-    if not properties[0] or properties[0] != properties[1]:
-        raise SystemExit("CUDA runtime property bytes differ")
-    print("Runtime properties matched", len(properties[0]), "bytes")
+    for name, library in [("properties", "-lcudart"), ("streams", ORACLE)]:
+        probe_binary = ROOT / "target/cuda" / name
+        subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", f"validation/cuda/{name}.c",
+                        library, "-o", probe_binary], cwd=ROOT, check=True)
+        outputs = []
+        for lib in (ORACLE, candidate):
+            preflight()
+            outputs.append(checked([probe_binary], env=dict(env, LD_LIBRARY_PATH=str(lib.parent))))
+        if not outputs[0] or outputs[0] != outputs[1]:
+            raise SystemExit(f"{name} bytes differ")
+        print(name, "matched", len(outputs[0]), "bytes", hashlib.sha256(outputs[0]).hexdigest())
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ use contexts::*;
 mod device;
 mod lookup;
 mod module;
+mod streams;
 mod tables;
 use crate::cuda_context::{
     Allocation, Context, ContextDevice, ContextError, CopyQueue, MemoryKind,
@@ -25,7 +26,7 @@ type Result<T> = std::result::Result<T, i32>;
 type Buffer = Allocation<'static>;
 
 static DEVICE: OnceLock<ContextDevice> = OnceLock::new();
-static NEXT: AtomicUsize = AtomicUsize::new(1);
+static NEXT: AtomicUsize = AtomicUsize::new(0x1000);
 
 struct Session {
     context: Rc<Context>,
@@ -35,6 +36,7 @@ struct Session {
     modules: BTreeMap<usize, module::Module>,
     libraries: BTreeMap<usize, usize>,
     scratch: Option<Buffer>,
+    streams: streams::Streams,
     storage: BTreeMap<usize, tables::Entry>,
 }
 

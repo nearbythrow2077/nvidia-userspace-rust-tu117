@@ -151,7 +151,8 @@ pub unsafe extern "C" fn cuLaunchKernel(
 ) -> i32 {
     use crate::tu117_push::compute::{Grid, LOCAL_BYTES, SPAN_BYTES};
     current(|session| {
-        if shared != 0 || !stream.is_null() || !extra.is_null() {
+        session.streams.validate(stream)?;
+        if shared != 0 || !extra.is_null() {
             return Err(UNSUPPORTED);
         }
         if params.is_null() {
