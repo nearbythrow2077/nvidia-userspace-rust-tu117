@@ -5,6 +5,7 @@ use super::{
 };
 use crate::tu117_push::{EncodeError, PushBuffer};
 use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::atomic::{Ordering, fence};
 use std::time::Duration;
 
@@ -59,26 +60,33 @@ impl Context {
 
     /// Reserve private command and completion storage for synchronous copies.
     pub fn copy_queue(&self) -> Result<CopyQueue<'_>> {
-        let submit = self
-            .submission
+        self.submission
             .as_ref()
             .ok_or(ContextError::InvalidContext)?;
         Ok(CopyQueue {
-            submit,
             buffer: self.allocate(MemoryKind::PinnedHost, FENCE + 4)?,
+        })
+    }
+
+    /// Keep command storage for the lifetime of an API context handle.
+    pub fn copy_queue_shared(self: &Rc<Self>) -> Result<CopyQueue<'static>> {
+        self.submission
+            .as_ref()
+            .ok_or(ContextError::InvalidContext)?;
+        Ok(CopyQueue {
+            buffer: self.allocate_shared(MemoryKind::PinnedHost, FENCE + 4)?,
         })
     }
 }
 
 /// Serial, context-local copies only. No arbitrary command stream submission.
 pub struct CopyQueue<'a> {
-    submit: &'a Submission,
     buffer: Allocation<'a>,
 }
 
 impl CopyQueue<'_> {
     fn address(&self, allocation: &Allocation<'_>, offset: usize, bytes: u32) -> Result<u64> {
-        if !std::ptr::eq(self.buffer.context, allocation.context) {
+        if !std::ptr::eq(&*self.buffer.context, &*allocation.context) {
             return Err(ContextError::InvalidContext);
         }
         allocation.check(offset, bytes as usize)?;
@@ -117,11 +125,11 @@ impl CopyQueue<'_> {
         &mut self,
         encode: impl FnOnce(&mut PushBuffer) -> std::result::Result<(), EncodeError>,
     ) -> Result<()> {
-        let state = self.submit;
+        let state = self.buffer.context.submission.as_ref().unwrap();
         if state.pending.get() {
             return Err(ContextError::Timeout);
         }
-        let ctx = self.buffer.context;
+        let ctx = &*self.buffer.context;
         let (_, put) = ctx.gpfifo_indices();
         if put >= RING_ENTRIES {
             return Err(ContextError::InvalidContext);
@@ -143,7 +151,16 @@ impl CopyQueue<'_> {
         for (i, word) in pb.words().iter().enumerate() {
             self.buffer.write(i * 4, &word.to_le_bytes())?;
         }
-        let ring = ctx.cpu.as_ref().unwrap().ptr.cast::<u8>().as_ptr();
+        let ring = self
+            .buffer
+            .context
+            .cpu
+            .as_ref()
+            .unwrap()
+            .ptr
+            .cast::<u8>()
+            .as_ptr();
+        let state = self.buffer.context.submission.as_ref().unwrap();
         let mmio = state.mmio.ptr.cast::<u8>().as_ptr();
         let next = (put + 1) % RING_ENTRIES;
         state.pending.set(true);

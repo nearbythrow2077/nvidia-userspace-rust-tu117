@@ -16,6 +16,9 @@ int main(int argc, char **argv) {
     CUdevice gpu;
     CUcontext context;
     CHECK(cuInit(0));
+    int count;
+    CHECK(cuDeviceGetCount(&count));
+    if (count != 1) return 1;
     CHECK(cuDeviceGet(&gpu, 0));
     CHECK(cuCtxCreate(&context, CU_CTX_MAP_HOST, gpu));
     for (int i = 1; i < argc; ++i) {
@@ -52,6 +55,7 @@ int main(int argc, char **argv) {
         if (fwrite(host, 1, n, stdout) != n) return 1;
         CHECK(cuMemFreeHost(host));
     }
+    CHECK(cuCtxSynchronize());
     CHECK(cuCtxDestroy(context));
     return 0;
 }

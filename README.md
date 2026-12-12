@@ -203,7 +203,7 @@ The offline SM75 path is available as `ptx::assemble_sm75` with an explicitly se
 `Context::allocate` requests CPU-visible device or pinned host memory and
 registers an external GPU mapping with UVM. The one-byte and 128-pair C1 mapping tests passed on TU117 with 595.112.07.
 See [the memory evidence and guarded test command](evidence/cuda/memory.md).
-These Rust buffers do not expose CUDA memory ABI symbols.
+The scratch Driver API build uses these buffers for synchronous memory calls.
 
 ### Native synchronous copies
 
@@ -214,10 +214,11 @@ without loading libcuda. This Rust API is separate from the Driver API exports.
 
 ## CUDA export status
 
-`tools/build_cuda.sh` builds a separate **metadata-only** Driver API target
-at `target/cuda/libcuda.so.1`. It exports cuDriverGetVersion, cuGetErrorName
-and cuGetErrorString. It has no cuInit, CUDA runtime support or vendor
-forwarding. Keep the loader path local to the process.
+`tools/build_cuda.sh` builds a separate Driver API target at
+`target/cuda/libcuda.so.1`. Its [18 scoped exports](evidence/cuda/driver-abi.md)
+cover metadata, initialization, a thread-local context stack and synchronous
+TU117 memory operations. Native kernel launch and cudart remain incomplete.
+Keep the loader path local to the process.
 
 ```sh
 validation/verify_cuda_loader.sh
@@ -242,10 +243,10 @@ with the installed amd64 libcuda 595.112.07. To check it and repeat the
 CPU-only metadata comparison, run the following from the repository root.
 
 ```sh
-cargo build --release --locked --offline
-cargo build --release --locked --offline --features vendor-interop --target-dir target/interop
+tools/build_cuda.sh
+tools/build_cuda.sh --vendor-interop
 python3 tools/cuda_ledger.py --check
-python3 validation/verify_cuda.py --library target/release/libnvidia_userspace_re.so \
+python3 validation/verify_cuda.py --library target/cuda/libcuda.so.1 \
   --original /usr/lib/x86_64-linux-gnu/libcuda.so.595.112.07
 ```
 

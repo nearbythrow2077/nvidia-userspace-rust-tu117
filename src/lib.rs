@@ -7,6 +7,8 @@
 pub mod cubin;
 pub mod cuda;
 pub mod cuda_context;
+#[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+mod cuda_driver;
 pub mod linux_backend;
 pub mod nvenc;
 pub mod nvml;

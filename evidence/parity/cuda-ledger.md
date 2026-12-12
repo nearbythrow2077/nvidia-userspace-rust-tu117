@@ -2,749 +2,749 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 18 NATIVE, 0 FORWARDED, 720 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
-NATIVE covers the CPU metadata cases in [verify_cuda.py](../../validation/verify_cuda.py). FORWARDED requires the optional `vendor-interop` build and is absent by default. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
+Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 synchronous memory cases](../cuda/driver-abi.md). The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
 Regenerate with `python3 tools/cuda_ledger.py` after the two release builds described in the [README](../../README.md). The kind column uses GNU nm notation.
 
-| Export | Kind | Status |
-|---|---|---|
-| `cuArray3DCreate` | T | MISSING |
-| `cuArray3DCreate_v2` | T | MISSING |
-| `cuArray3DGetDescriptor` | T | MISSING |
-| `cuArray3DGetDescriptor_v2` | T | MISSING |
-| `cuArrayCreate` | T | MISSING |
-| `cuArrayCreate_v2` | T | MISSING |
-| `cuArrayDestroy` | T | MISSING |
-| `cuArrayGetDescriptor` | T | MISSING |
-| `cuArrayGetDescriptor_v2` | T | MISSING |
-| `cuArrayGetMemoryRequirements` | T | MISSING |
-| `cuArrayGetPlane` | T | MISSING |
-| `cuArrayGetSparseProperties` | T | MISSING |
-| `cuCheckpointProcessCheckpoint` | T | MISSING |
-| `cuCheckpointProcessGetRestoreThreadId` | T | MISSING |
-| `cuCheckpointProcessGetState` | T | MISSING |
-| `cuCheckpointProcessLock` | T | MISSING |
-| `cuCheckpointProcessRestore` | T | MISSING |
-| `cuCheckpointProcessUnlock` | T | MISSING |
-| `cuCoredumpDeregisterCompleteCallback` | T | MISSING |
-| `cuCoredumpDeregisterStartCallback` | T | MISSING |
-| `cuCoredumpGetAttribute` | T | MISSING |
-| `cuCoredumpGetAttributeGlobal` | T | MISSING |
-| `cuCoredumpRegisterCompleteCallback` | T | MISSING |
-| `cuCoredumpRegisterStartCallback` | T | MISSING |
-| `cuCoredumpSetAttribute` | T | MISSING |
-| `cuCoredumpSetAttributeGlobal` | T | MISSING |
-| `cuCtxAttach` | T | MISSING |
-| `cuCtxCreate` | T | MISSING |
-| `cuCtxCreate_v2` | T | FORWARDED |
-| `cuCtxCreate_v3` | T | MISSING |
-| `cuCtxCreate_v4` | T | MISSING |
-| `cuCtxDestroy` | T | MISSING |
-| `cuCtxDestroy_v2` | T | FORWARDED |
-| `cuCtxDetach` | T | MISSING |
-| `cuCtxDisablePeerAccess` | T | MISSING |
-| `cuCtxEnablePeerAccess` | T | MISSING |
-| `cuCtxFromGreenCtx` | T | MISSING |
-| `cuCtxGetApiVersion` | T | MISSING |
-| `cuCtxGetCacheConfig` | T | MISSING |
-| `cuCtxGetCurrent` | T | MISSING |
-| `cuCtxGetDevResource` | T | MISSING |
-| `cuCtxGetDevice` | T | MISSING |
-| `cuCtxGetDevice_v2` | T | MISSING |
-| `cuCtxGetExecAffinity` | T | MISSING |
-| `cuCtxGetFlags` | T | MISSING |
-| `cuCtxGetId` | T | MISSING |
-| `cuCtxGetLimit` | T | MISSING |
-| `cuCtxGetSharedMemConfig` | T | MISSING |
-| `cuCtxGetStreamPriorityRange` | T | MISSING |
-| `cuCtxPopCurrent` | T | MISSING |
-| `cuCtxPopCurrent_v2` | T | MISSING |
-| `cuCtxPushCurrent` | T | MISSING |
-| `cuCtxPushCurrent_v2` | T | MISSING |
-| `cuCtxRecordEvent` | T | MISSING |
-| `cuCtxResetPersistingL2Cache` | T | MISSING |
-| `cuCtxSetCacheConfig` | T | MISSING |
-| `cuCtxSetCurrent` | T | MISSING |
-| `cuCtxSetFlags` | T | MISSING |
-| `cuCtxSetLimit` | T | MISSING |
-| `cuCtxSetSharedMemConfig` | T | MISSING |
-| `cuCtxSynchronize` | T | MISSING |
-| `cuCtxSynchronize_v2` | T | MISSING |
-| `cuCtxWaitEvent` | T | MISSING |
-| `cuDestroyExternalMemory` | T | MISSING |
-| `cuDestroyExternalSemaphore` | T | MISSING |
-| `cuDevResourceGenerateDesc` | T | MISSING |
-| `cuDevSmResourceSplit` | T | MISSING |
-| `cuDevSmResourceSplitByCount` | T | MISSING |
-| `cuDeviceCanAccessPeer` | T | MISSING |
-| `cuDeviceComputeCapability` | T | MISSING |
-| `cuDeviceGet` | T | FORWARDED |
-| `cuDeviceGetAttribute` | T | FORWARDED |
-| `cuDeviceGetByPCIBusId` | T | MISSING |
-| `cuDeviceGetCount` | T | MISSING |
-| `cuDeviceGetDefaultMemPool` | T | MISSING |
-| `cuDeviceGetDevResource` | T | MISSING |
-| `cuDeviceGetExecAffinitySupport` | T | MISSING |
-| `cuDeviceGetGraphMemAttribute` | T | MISSING |
-| `cuDeviceGetHostAtomicCapabilities` | T | MISSING |
-| `cuDeviceGetLuid` | T | MISSING |
-| `cuDeviceGetMemPool` | T | MISSING |
-| `cuDeviceGetName` | T | MISSING |
-| `cuDeviceGetNvSciSyncAttributes` | T | MISSING |
-| `cuDeviceGetP2PAtomicCapabilities` | T | MISSING |
-| `cuDeviceGetP2PAttribute` | T | MISSING |
-| `cuDeviceGetPCIBusId` | T | MISSING |
-| `cuDeviceGetProperties` | T | MISSING |
-| `cuDeviceGetTexture1DLinearMaxWidth` | T | MISSING |
-| `cuDeviceGetUuid` | T | MISSING |
-| `cuDeviceGetUuid_v2` | T | MISSING |
-| `cuDeviceGraphMemTrim` | T | MISSING |
-| `cuDevicePrimaryCtxGetState` | T | MISSING |
-| `cuDevicePrimaryCtxRelease` | T | MISSING |
-| `cuDevicePrimaryCtxRelease_v2` | T | MISSING |
-| `cuDevicePrimaryCtxReset` | T | MISSING |
-| `cuDevicePrimaryCtxReset_v2` | T | MISSING |
-| `cuDevicePrimaryCtxRetain` | T | MISSING |
-| `cuDevicePrimaryCtxSetFlags` | T | MISSING |
-| `cuDevicePrimaryCtxSetFlags_v2` | T | MISSING |
-| `cuDeviceRegisterAsyncNotification` | T | MISSING |
-| `cuDeviceSetGraphMemAttribute` | T | MISSING |
-| `cuDeviceSetMemPool` | T | MISSING |
-| `cuDeviceTotalMem` | T | MISSING |
-| `cuDeviceTotalMem_v2` | T | MISSING |
-| `cuDeviceUnregisterAsyncNotification` | T | MISSING |
-| `cuDriverGetGpuCodeIsaVersion` | T | MISSING |
-| `cuDriverGetVersion` | T | NATIVE |
-| `cuEGLApiInit` | T | MISSING |
-| `cuEGLStreamConsumerAcquireFrame` | T | MISSING |
-| `cuEGLStreamConsumerConnect` | T | MISSING |
-| `cuEGLStreamConsumerConnectWithFlags` | T | MISSING |
-| `cuEGLStreamConsumerDisconnect` | T | MISSING |
-| `cuEGLStreamConsumerReleaseFrame` | T | MISSING |
-| `cuEGLStreamProducerConnect` | T | MISSING |
-| `cuEGLStreamProducerDisconnect` | T | MISSING |
-| `cuEGLStreamProducerPresentFrame` | T | MISSING |
-| `cuEGLStreamProducerReturnFrame` | T | MISSING |
-| `cuEventCreate` | T | MISSING |
-| `cuEventDestroy` | T | MISSING |
-| `cuEventDestroy_v2` | T | MISSING |
-| `cuEventElapsedTime` | T | MISSING |
-| `cuEventElapsedTime_v2` | T | MISSING |
-| `cuEventQuery` | T | MISSING |
-| `cuEventRecord` | T | MISSING |
-| `cuEventRecordWithFlags` | T | MISSING |
-| `cuEventRecordWithFlags_ptsz` | T | MISSING |
-| `cuEventRecord_ptsz` | T | MISSING |
-| `cuEventSynchronize` | T | MISSING |
-| `cuExternalMemoryGetMappedBuffer` | T | MISSING |
-| `cuExternalMemoryGetMappedMipmappedArray` | T | MISSING |
-| `cuFlushGPUDirectRDMAWrites` | T | MISSING |
-| `cuFuncGetAttribute` | T | MISSING |
-| `cuFuncGetModule` | T | MISSING |
-| `cuFuncGetName` | T | MISSING |
-| `cuFuncGetParamCount` | T | MISSING |
-| `cuFuncGetParamInfo` | T | MISSING |
-| `cuFuncIsLoaded` | T | MISSING |
-| `cuFuncLoad` | T | MISSING |
-| `cuFuncSetAttribute` | T | MISSING |
-| `cuFuncSetBlockShape` | T | MISSING |
-| `cuFuncSetCacheConfig` | T | MISSING |
-| `cuFuncSetSharedMemConfig` | T | MISSING |
-| `cuFuncSetSharedSize` | T | MISSING |
-| `cuGLCtxCreate` | T | MISSING |
-| `cuGLCtxCreate_v2` | T | MISSING |
-| `cuGLGetDevices` | T | MISSING |
-| `cuGLGetDevices_v2` | T | MISSING |
-| `cuGLInit` | T | MISSING |
-| `cuGLMapBufferObject` | T | MISSING |
-| `cuGLMapBufferObjectAsync` | T | MISSING |
-| `cuGLMapBufferObjectAsync_v2` | T | MISSING |
-| `cuGLMapBufferObjectAsync_v2_ptsz` | T | MISSING |
-| `cuGLMapBufferObject_v2` | T | MISSING |
-| `cuGLMapBufferObject_v2_ptds` | T | MISSING |
-| `cuGLRegisterBufferObject` | T | MISSING |
-| `cuGLSetBufferObjectMapFlags` | T | MISSING |
-| `cuGLUnmapBufferObject` | T | MISSING |
-| `cuGLUnmapBufferObjectAsync` | T | MISSING |
-| `cuGLUnregisterBufferObject` | T | MISSING |
-| `cuGetErrorName` | T | NATIVE |
-| `cuGetErrorString` | T | NATIVE |
-| `cuGetExportTable` | T | FORWARDED |
-| `cuGetProcAddress` | T | FORWARDED |
-| `cuGetProcAddress_v2` | T | FORWARDED |
-| `cuGraphAddBatchMemOpNode` | T | MISSING |
-| `cuGraphAddChildGraphNode` | T | MISSING |
-| `cuGraphAddDependencies` | T | MISSING |
-| `cuGraphAddDependencies_v2` | T | MISSING |
-| `cuGraphAddEmptyNode` | T | MISSING |
-| `cuGraphAddEventRecordNode` | T | MISSING |
-| `cuGraphAddEventWaitNode` | T | MISSING |
-| `cuGraphAddExternalSemaphoresSignalNode` | T | MISSING |
-| `cuGraphAddExternalSemaphoresWaitNode` | T | MISSING |
-| `cuGraphAddHostNode` | T | MISSING |
-| `cuGraphAddKernelNode` | T | MISSING |
-| `cuGraphAddKernelNode_v2` | T | MISSING |
-| `cuGraphAddMemAllocNode` | T | MISSING |
-| `cuGraphAddMemFreeNode` | T | MISSING |
-| `cuGraphAddMemcpyNode` | T | MISSING |
-| `cuGraphAddMemsetNode` | T | MISSING |
-| `cuGraphAddNode` | T | MISSING |
-| `cuGraphAddNode_v2` | T | MISSING |
-| `cuGraphBatchMemOpNodeGetParams` | T | MISSING |
-| `cuGraphBatchMemOpNodeSetParams` | T | MISSING |
-| `cuGraphChildGraphNodeGetGraph` | T | MISSING |
-| `cuGraphClone` | T | MISSING |
-| `cuGraphConditionalHandleCreate` | T | MISSING |
-| `cuGraphCreate` | T | MISSING |
-| `cuGraphDebugDotPrint` | T | MISSING |
-| `cuGraphDestroy` | T | MISSING |
-| `cuGraphDestroyNode` | T | MISSING |
-| `cuGraphEventRecordNodeGetEvent` | T | MISSING |
-| `cuGraphEventRecordNodeSetEvent` | T | MISSING |
-| `cuGraphEventWaitNodeGetEvent` | T | MISSING |
-| `cuGraphEventWaitNodeSetEvent` | T | MISSING |
-| `cuGraphExecBatchMemOpNodeSetParams` | T | MISSING |
-| `cuGraphExecChildGraphNodeSetParams` | T | MISSING |
-| `cuGraphExecDestroy` | T | MISSING |
-| `cuGraphExecEventRecordNodeSetEvent` | T | MISSING |
-| `cuGraphExecEventWaitNodeSetEvent` | T | MISSING |
-| `cuGraphExecExternalSemaphoresSignalNodeSetParams` | T | MISSING |
-| `cuGraphExecExternalSemaphoresWaitNodeSetParams` | T | MISSING |
-| `cuGraphExecGetFlags` | T | MISSING |
-| `cuGraphExecGetId` | T | MISSING |
-| `cuGraphExecHostNodeSetParams` | T | MISSING |
-| `cuGraphExecKernelNodeSetParams` | T | MISSING |
-| `cuGraphExecKernelNodeSetParams_v2` | T | MISSING |
-| `cuGraphExecMemcpyNodeSetParams` | T | MISSING |
-| `cuGraphExecMemsetNodeSetParams` | T | MISSING |
-| `cuGraphExecNodeSetParams` | T | MISSING |
-| `cuGraphExecUpdate` | T | MISSING |
-| `cuGraphExecUpdate_v2` | T | MISSING |
-| `cuGraphExternalSemaphoresSignalNodeGetParams` | T | MISSING |
-| `cuGraphExternalSemaphoresSignalNodeSetParams` | T | MISSING |
-| `cuGraphExternalSemaphoresWaitNodeGetParams` | T | MISSING |
-| `cuGraphExternalSemaphoresWaitNodeSetParams` | T | MISSING |
-| `cuGraphGetEdges` | T | MISSING |
-| `cuGraphGetEdges_v2` | T | MISSING |
-| `cuGraphGetId` | T | MISSING |
-| `cuGraphGetNodes` | T | MISSING |
-| `cuGraphGetRootNodes` | T | MISSING |
-| `cuGraphHostNodeGetParams` | T | MISSING |
-| `cuGraphHostNodeSetParams` | T | MISSING |
-| `cuGraphInstantiate` | T | MISSING |
-| `cuGraphInstantiateWithFlags` | T | MISSING |
-| `cuGraphInstantiateWithParams` | T | MISSING |
-| `cuGraphInstantiateWithParams_ptsz` | T | MISSING |
-| `cuGraphInstantiate_v2` | T | MISSING |
-| `cuGraphKernelNodeCopyAttributes` | T | MISSING |
-| `cuGraphKernelNodeGetAttribute` | T | MISSING |
-| `cuGraphKernelNodeGetParams` | T | MISSING |
-| `cuGraphKernelNodeGetParams_v2` | T | MISSING |
-| `cuGraphKernelNodeSetAttribute` | T | MISSING |
-| `cuGraphKernelNodeSetParams` | T | MISSING |
-| `cuGraphKernelNodeSetParams_v2` | T | MISSING |
-| `cuGraphLaunch` | T | MISSING |
-| `cuGraphLaunch_ptsz` | T | MISSING |
-| `cuGraphMemAllocNodeGetParams` | T | MISSING |
-| `cuGraphMemFreeNodeGetParams` | T | MISSING |
-| `cuGraphMemcpyNodeGetParams` | T | MISSING |
-| `cuGraphMemcpyNodeSetParams` | T | MISSING |
-| `cuGraphMemsetNodeGetParams` | T | MISSING |
-| `cuGraphMemsetNodeSetParams` | T | MISSING |
-| `cuGraphNodeFindInClone` | T | MISSING |
-| `cuGraphNodeGetContainingGraph` | T | MISSING |
-| `cuGraphNodeGetDependencies` | T | MISSING |
-| `cuGraphNodeGetDependencies_v2` | T | MISSING |
-| `cuGraphNodeGetDependentNodes` | T | MISSING |
-| `cuGraphNodeGetDependentNodes_v2` | T | MISSING |
-| `cuGraphNodeGetEnabled` | T | MISSING |
-| `cuGraphNodeGetLocalId` | T | MISSING |
-| `cuGraphNodeGetParams` | T | MISSING |
-| `cuGraphNodeGetToolsId` | T | MISSING |
-| `cuGraphNodeGetType` | T | MISSING |
-| `cuGraphNodeSetEnabled` | T | MISSING |
-| `cuGraphNodeSetParams` | T | MISSING |
-| `cuGraphReleaseUserObject` | T | MISSING |
-| `cuGraphRemoveDependencies` | T | MISSING |
-| `cuGraphRemoveDependencies_v2` | T | MISSING |
-| `cuGraphRetainUserObject` | T | MISSING |
-| `cuGraphUpload` | T | MISSING |
-| `cuGraphUpload_ptsz` | T | MISSING |
-| `cuGraphicsEGLRegisterImage` | T | MISSING |
-| `cuGraphicsGLRegisterBuffer` | T | MISSING |
-| `cuGraphicsGLRegisterImage` | T | MISSING |
-| `cuGraphicsMapResources` | T | MISSING |
-| `cuGraphicsMapResources_ptsz` | T | MISSING |
-| `cuGraphicsResourceGetMappedEglFrame` | T | MISSING |
-| `cuGraphicsResourceGetMappedMipmappedArray` | T | MISSING |
-| `cuGraphicsResourceGetMappedPointer` | T | MISSING |
-| `cuGraphicsResourceGetMappedPointer_v2` | T | MISSING |
-| `cuGraphicsResourceSetMapFlags` | T | MISSING |
-| `cuGraphicsResourceSetMapFlags_v2` | T | MISSING |
-| `cuGraphicsSubResourceGetMappedArray` | T | MISSING |
-| `cuGraphicsUnmapResources` | T | MISSING |
-| `cuGraphicsUnmapResources_ptsz` | T | MISSING |
-| `cuGraphicsUnregisterResource` | T | MISSING |
-| `cuGraphicsVDPAURegisterOutputSurface` | T | MISSING |
-| `cuGraphicsVDPAURegisterVideoSurface` | T | MISSING |
-| `cuGreenCtxCreate` | T | MISSING |
-| `cuGreenCtxDestroy` | T | MISSING |
-| `cuGreenCtxGetDevResource` | T | MISSING |
-| `cuGreenCtxGetId` | T | MISSING |
-| `cuGreenCtxRecordEvent` | T | MISSING |
-| `cuGreenCtxStreamCreate` | T | MISSING |
-| `cuGreenCtxWaitEvent` | T | MISSING |
-| `cuImportExternalMemory` | T | MISSING |
-| `cuImportExternalSemaphore` | T | MISSING |
-| `cuInit` | T | FORWARDED |
-| `cuIpcCloseMemHandle` | T | MISSING |
-| `cuIpcGetEventHandle` | T | MISSING |
-| `cuIpcGetMemHandle` | T | MISSING |
-| `cuIpcOpenEventHandle` | T | MISSING |
-| `cuIpcOpenMemHandle` | T | MISSING |
-| `cuIpcOpenMemHandle_v2` | T | MISSING |
-| `cuKernelGetAttribute` | T | MISSING |
-| `cuKernelGetFunction` | T | MISSING |
-| `cuKernelGetLibrary` | T | MISSING |
-| `cuKernelGetName` | T | MISSING |
-| `cuKernelGetParamCount` | T | MISSING |
-| `cuKernelGetParamInfo` | T | MISSING |
-| `cuKernelSetAttribute` | T | MISSING |
-| `cuKernelSetCacheConfig` | T | MISSING |
-| `cuLaunch` | T | MISSING |
-| `cuLaunchCooperativeKernel` | T | MISSING |
-| `cuLaunchCooperativeKernelMultiDevice` | T | MISSING |
-| `cuLaunchCooperativeKernel_ptsz` | T | MISSING |
-| `cuLaunchGrid` | T | MISSING |
-| `cuLaunchGridAsync` | T | MISSING |
-| `cuLaunchHostFunc` | T | MISSING |
-| `cuLaunchHostFunc_ptsz` | T | MISSING |
-| `cuLaunchHostFunc_v2` | T | MISSING |
-| `cuLaunchHostFunc_v2_ptsz` | T | MISSING |
-| `cuLaunchKernel` | T | MISSING |
-| `cuLaunchKernelEx` | T | MISSING |
-| `cuLaunchKernelEx_ptsz` | T | MISSING |
-| `cuLaunchKernel_ptsz` | T | MISSING |
-| `cuLibraryEnumerateKernels` | T | MISSING |
-| `cuLibraryGetGlobal` | T | MISSING |
-| `cuLibraryGetKernel` | T | MISSING |
-| `cuLibraryGetKernelCount` | T | MISSING |
-| `cuLibraryGetManaged` | T | MISSING |
-| `cuLibraryGetModule` | T | MISSING |
-| `cuLibraryGetUnifiedFunction` | T | MISSING |
-| `cuLibraryLoadData` | T | MISSING |
-| `cuLibraryLoadFromFile` | T | MISSING |
-| `cuLibraryUnload` | T | MISSING |
-| `cuLinkAddData` | T | MISSING |
-| `cuLinkAddData_v2` | T | FORWARDED |
-| `cuLinkAddFile` | T | MISSING |
-| `cuLinkAddFile_v2` | T | MISSING |
-| `cuLinkComplete` | T | FORWARDED |
-| `cuLinkCreate` | T | MISSING |
-| `cuLinkCreate_v2` | T | FORWARDED |
-| `cuLinkDestroy` | T | FORWARDED |
-| `cuLogsCurrent` | T | MISSING |
-| `cuLogsDumpToFile` | T | MISSING |
-| `cuLogsDumpToMemory` | T | MISSING |
-| `cuLogsRegisterCallback` | T | MISSING |
-| `cuLogsUnregisterCallback` | T | MISSING |
-| `cuMemAddressFree` | T | FORWARDED |
-| `cuMemAddressReserve` | T | FORWARDED |
-| `cuMemAdvise` | T | MISSING |
-| `cuMemAdvise_v2` | T | MISSING |
-| `cuMemAlloc` | T | MISSING |
-| `cuMemAllocAsync` | T | MISSING |
-| `cuMemAllocAsync_ptsz` | T | MISSING |
-| `cuMemAllocFromPoolAsync` | T | MISSING |
-| `cuMemAllocFromPoolAsync_ptsz` | T | MISSING |
-| `cuMemAllocHost` | T | MISSING |
-| `cuMemAllocHost_v2` | T | MISSING |
-| `cuMemAllocManaged` | T | MISSING |
-| `cuMemAllocPitch` | T | MISSING |
-| `cuMemAllocPitch_v2` | T | MISSING |
-| `cuMemAlloc_v2` | T | MISSING |
-| `cuMemBatchDecompressAsync` | T | MISSING |
-| `cuMemBatchDecompressAsync_ptsz` | T | MISSING |
-| `cuMemCreate` | T | FORWARDED |
-| `cuMemDiscardAndPrefetchBatchAsync` | T | MISSING |
-| `cuMemDiscardAndPrefetchBatchAsync_ptsz` | T | MISSING |
-| `cuMemDiscardBatchAsync` | T | MISSING |
-| `cuMemDiscardBatchAsync_ptsz` | T | MISSING |
-| `cuMemExportToShareableHandle` | T | MISSING |
-| `cuMemFree` | T | MISSING |
-| `cuMemFreeAsync` | T | MISSING |
-| `cuMemFreeAsync_ptsz` | T | MISSING |
-| `cuMemFreeHost` | T | MISSING |
-| `cuMemFree_v2` | T | MISSING |
-| `cuMemGetAccess` | T | MISSING |
-| `cuMemGetAddressRange` | T | MISSING |
-| `cuMemGetAddressRange_v2` | T | MISSING |
-| `cuMemGetAllocationGranularity` | T | FORWARDED |
-| `cuMemGetAllocationPropertiesFromHandle` | T | MISSING |
-| `cuMemGetAttribute` | T | MISSING |
-| `cuMemGetAttribute_v2` | T | MISSING |
-| `cuMemGetDefaultMemPool` | T | MISSING |
-| `cuMemGetHandleForAddressRange` | T | MISSING |
-| `cuMemGetInfo` | T | MISSING |
-| `cuMemGetInfo_v2` | T | MISSING |
-| `cuMemGetMemPool` | T | MISSING |
-| `cuMemHostAlloc` | T | MISSING |
-| `cuMemHostGetDevicePointer` | T | MISSING |
-| `cuMemHostGetDevicePointer_v2` | T | MISSING |
-| `cuMemHostGetFlags` | T | MISSING |
-| `cuMemHostRegister` | T | MISSING |
-| `cuMemHostRegister_v2` | T | MISSING |
-| `cuMemHostUnregister` | T | MISSING |
-| `cuMemImportFromShareableHandle` | T | MISSING |
-| `cuMemMap` | T | FORWARDED |
-| `cuMemMapArrayAsync` | T | MISSING |
-| `cuMemMapArrayAsync_ptsz` | T | MISSING |
-| `cuMemPoolCreate` | T | MISSING |
-| `cuMemPoolDestroy` | T | MISSING |
-| `cuMemPoolExportPointer` | T | MISSING |
-| `cuMemPoolExportToShareableHandle` | T | MISSING |
-| `cuMemPoolGetAccess` | T | MISSING |
-| `cuMemPoolGetAttribute` | T | MISSING |
-| `cuMemPoolImportFromShareableHandle` | T | MISSING |
-| `cuMemPoolImportPointer` | T | MISSING |
-| `cuMemPoolSetAccess` | T | MISSING |
-| `cuMemPoolSetAttribute` | T | MISSING |
-| `cuMemPoolTrimTo` | T | MISSING |
-| `cuMemPrefetchAsync` | T | MISSING |
-| `cuMemPrefetchAsync_ptsz` | T | MISSING |
-| `cuMemPrefetchAsync_v2` | T | MISSING |
-| `cuMemPrefetchAsync_v2_ptsz` | T | MISSING |
-| `cuMemPrefetchBatchAsync` | T | MISSING |
-| `cuMemPrefetchBatchAsync_ptsz` | T | MISSING |
-| `cuMemRangeGetAttribute` | T | MISSING |
-| `cuMemRangeGetAttributes` | T | MISSING |
-| `cuMemRelease` | T | FORWARDED |
-| `cuMemRetainAllocationHandle` | T | MISSING |
-| `cuMemSetAccess` | T | FORWARDED |
-| `cuMemSetMemPool` | T | MISSING |
-| `cuMemUnmap` | T | FORWARDED |
-| `cuMemcpy` | T | MISSING |
-| `cuMemcpy2D` | T | MISSING |
-| `cuMemcpy2DAsync` | T | MISSING |
-| `cuMemcpy2DAsync_v2` | T | MISSING |
-| `cuMemcpy2DAsync_v2_ptsz` | T | MISSING |
-| `cuMemcpy2DUnaligned` | T | MISSING |
-| `cuMemcpy2DUnaligned_v2` | T | MISSING |
-| `cuMemcpy2DUnaligned_v2_ptds` | T | MISSING |
-| `cuMemcpy2D_v2` | T | MISSING |
-| `cuMemcpy2D_v2_ptds` | T | MISSING |
-| `cuMemcpy3D` | T | MISSING |
-| `cuMemcpy3DAsync` | T | MISSING |
-| `cuMemcpy3DAsync_v2` | T | MISSING |
-| `cuMemcpy3DAsync_v2_ptsz` | T | MISSING |
-| `cuMemcpy3DBatchAsync` | T | MISSING |
-| `cuMemcpy3DBatchAsync_ptsz` | T | MISSING |
-| `cuMemcpy3DBatchAsync_v2` | T | MISSING |
-| `cuMemcpy3DBatchAsync_v2_ptsz` | T | MISSING |
-| `cuMemcpy3DPeer` | T | MISSING |
-| `cuMemcpy3DPeerAsync` | T | MISSING |
-| `cuMemcpy3DPeerAsync_ptsz` | T | MISSING |
-| `cuMemcpy3DPeer_ptds` | T | MISSING |
-| `cuMemcpy3DWithAttributesAsync` | T | MISSING |
-| `cuMemcpy3DWithAttributesAsync_ptsz` | T | MISSING |
-| `cuMemcpy3D_v2` | T | MISSING |
-| `cuMemcpy3D_v2_ptds` | T | MISSING |
-| `cuMemcpyAsync` | T | MISSING |
-| `cuMemcpyAsync_ptsz` | T | MISSING |
-| `cuMemcpyAtoA` | T | MISSING |
-| `cuMemcpyAtoA_v2` | T | MISSING |
-| `cuMemcpyAtoA_v2_ptds` | T | MISSING |
-| `cuMemcpyAtoD` | T | MISSING |
-| `cuMemcpyAtoD_v2` | T | MISSING |
-| `cuMemcpyAtoD_v2_ptds` | T | MISSING |
-| `cuMemcpyAtoH` | T | MISSING |
-| `cuMemcpyAtoHAsync` | T | MISSING |
-| `cuMemcpyAtoHAsync_v2` | T | MISSING |
-| `cuMemcpyAtoHAsync_v2_ptsz` | T | MISSING |
-| `cuMemcpyAtoH_v2` | T | MISSING |
-| `cuMemcpyAtoH_v2_ptds` | T | MISSING |
-| `cuMemcpyBatchAsync` | T | MISSING |
-| `cuMemcpyBatchAsync_ptsz` | T | MISSING |
-| `cuMemcpyBatchAsync_v2` | T | MISSING |
-| `cuMemcpyBatchAsync_v2_ptsz` | T | MISSING |
-| `cuMemcpyDtoA` | T | MISSING |
-| `cuMemcpyDtoA_v2` | T | MISSING |
-| `cuMemcpyDtoA_v2_ptds` | T | MISSING |
-| `cuMemcpyDtoD` | T | MISSING |
-| `cuMemcpyDtoDAsync` | T | MISSING |
-| `cuMemcpyDtoDAsync_v2` | T | MISSING |
-| `cuMemcpyDtoDAsync_v2_ptsz` | T | MISSING |
-| `cuMemcpyDtoD_v2` | T | MISSING |
-| `cuMemcpyDtoD_v2_ptds` | T | MISSING |
-| `cuMemcpyDtoH` | T | MISSING |
-| `cuMemcpyDtoHAsync` | T | MISSING |
-| `cuMemcpyDtoHAsync_v2` | T | MISSING |
-| `cuMemcpyDtoHAsync_v2_ptsz` | T | MISSING |
-| `cuMemcpyDtoH_v2` | T | MISSING |
-| `cuMemcpyDtoH_v2_ptds` | T | MISSING |
-| `cuMemcpyHtoA` | T | MISSING |
-| `cuMemcpyHtoAAsync` | T | MISSING |
-| `cuMemcpyHtoAAsync_v2` | T | MISSING |
-| `cuMemcpyHtoAAsync_v2_ptsz` | T | MISSING |
-| `cuMemcpyHtoA_v2` | T | MISSING |
-| `cuMemcpyHtoA_v2_ptds` | T | MISSING |
-| `cuMemcpyHtoD` | T | MISSING |
-| `cuMemcpyHtoDAsync` | T | MISSING |
-| `cuMemcpyHtoDAsync_v2` | T | MISSING |
-| `cuMemcpyHtoDAsync_v2_ptsz` | T | MISSING |
-| `cuMemcpyHtoD_v2` | T | MISSING |
-| `cuMemcpyHtoD_v2_ptds` | T | MISSING |
-| `cuMemcpyPeer` | T | MISSING |
-| `cuMemcpyPeerAsync` | T | MISSING |
-| `cuMemcpyPeerAsync_ptsz` | T | MISSING |
-| `cuMemcpyPeer_ptds` | T | MISSING |
-| `cuMemcpyWithAttributesAsync` | T | MISSING |
-| `cuMemcpyWithAttributesAsync_ptsz` | T | MISSING |
-| `cuMemcpy_ptds` | T | MISSING |
-| `cuMemsetD16` | T | MISSING |
-| `cuMemsetD16Async` | T | MISSING |
-| `cuMemsetD16Async_ptsz` | T | MISSING |
-| `cuMemsetD16_v2` | T | MISSING |
-| `cuMemsetD16_v2_ptds` | T | MISSING |
-| `cuMemsetD2D16` | T | MISSING |
-| `cuMemsetD2D16Async` | T | MISSING |
-| `cuMemsetD2D16Async_ptsz` | T | MISSING |
-| `cuMemsetD2D16_v2` | T | MISSING |
-| `cuMemsetD2D16_v2_ptds` | T | MISSING |
-| `cuMemsetD2D32` | T | MISSING |
-| `cuMemsetD2D32Async` | T | MISSING |
-| `cuMemsetD2D32Async_ptsz` | T | MISSING |
-| `cuMemsetD2D32_v2` | T | MISSING |
-| `cuMemsetD2D32_v2_ptds` | T | MISSING |
-| `cuMemsetD2D8` | T | MISSING |
-| `cuMemsetD2D8Async` | T | MISSING |
-| `cuMemsetD2D8Async_ptsz` | T | MISSING |
-| `cuMemsetD2D8_v2` | T | MISSING |
-| `cuMemsetD2D8_v2_ptds` | T | MISSING |
-| `cuMemsetD32` | T | MISSING |
-| `cuMemsetD32Async` | T | MISSING |
-| `cuMemsetD32Async_ptsz` | T | MISSING |
-| `cuMemsetD32_v2` | T | MISSING |
-| `cuMemsetD32_v2_ptds` | T | MISSING |
-| `cuMemsetD8` | T | MISSING |
-| `cuMemsetD8Async` | T | MISSING |
-| `cuMemsetD8Async_ptsz` | T | MISSING |
-| `cuMemsetD8_v2` | T | MISSING |
-| `cuMemsetD8_v2_ptds` | T | MISSING |
-| `cuMipmappedArrayCreate` | T | MISSING |
-| `cuMipmappedArrayDestroy` | T | MISSING |
-| `cuMipmappedArrayGetLevel` | T | MISSING |
-| `cuMipmappedArrayGetMemoryRequirements` | T | MISSING |
-| `cuMipmappedArrayGetSparseProperties` | T | MISSING |
-| `cuModuleEnumerateFunctions` | T | MISSING |
-| `cuModuleGetFunction` | T | FORWARDED |
-| `cuModuleGetFunctionCount` | T | MISSING |
-| `cuModuleGetGlobal` | T | MISSING |
-| `cuModuleGetGlobal_v2` | T | MISSING |
-| `cuModuleGetLoadingMode` | T | MISSING |
-| `cuModuleGetSurfRef` | T | MISSING |
-| `cuModuleGetTexRef` | T | MISSING |
-| `cuModuleLoad` | T | MISSING |
-| `cuModuleLoadData` | T | MISSING |
-| `cuModuleLoadDataEx` | T | FORWARDED |
-| `cuModuleLoadFatBinary` | T | MISSING |
-| `cuModuleUnload` | T | FORWARDED |
-| `cuMulticastAddDevice` | T | MISSING |
-| `cuMulticastBindAddr` | T | MISSING |
-| `cuMulticastBindAddr_v2` | T | MISSING |
-| `cuMulticastBindMem` | T | MISSING |
-| `cuMulticastBindMem_v2` | T | MISSING |
-| `cuMulticastCreate` | T | MISSING |
-| `cuMulticastGetGranularity` | T | MISSING |
-| `cuMulticastUnbind` | T | MISSING |
-| `cuOccupancyAvailableDynamicSMemPerBlock` | T | MISSING |
-| `cuOccupancyMaxActiveBlocksPerMultiprocessor` | T | MISSING |
-| `cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags` | T | MISSING |
-| `cuOccupancyMaxActiveClusters` | T | MISSING |
-| `cuOccupancyMaxPotentialBlockSize` | T | MISSING |
-| `cuOccupancyMaxPotentialBlockSizeWithFlags` | T | MISSING |
-| `cuOccupancyMaxPotentialClusterSize` | T | MISSING |
-| `cuParamSetSize` | T | MISSING |
-| `cuParamSetTexRef` | T | MISSING |
-| `cuParamSetf` | T | MISSING |
-| `cuParamSeti` | T | MISSING |
-| `cuParamSetv` | T | MISSING |
-| `cuPointerGetAttribute` | T | MISSING |
-| `cuPointerGetAttributes` | T | MISSING |
-| `cuPointerSetAttribute` | T | MISSING |
-| `cuProfilerInitialize` | T | MISSING |
-| `cuProfilerStart` | T | MISSING |
-| `cuProfilerStop` | T | MISSING |
-| `cuSignalExternalSemaphoresAsync` | T | MISSING |
-| `cuSignalExternalSemaphoresAsync_ptsz` | T | MISSING |
-| `cuStreamAddCallback` | T | MISSING |
-| `cuStreamAddCallback_ptsz` | T | MISSING |
-| `cuStreamAttachMemAsync` | T | MISSING |
-| `cuStreamAttachMemAsync_ptsz` | T | MISSING |
-| `cuStreamBatchMemOp` | T | MISSING |
-| `cuStreamBatchMemOp_ptsz` | T | MISSING |
-| `cuStreamBatchMemOp_v2` | T | MISSING |
-| `cuStreamBatchMemOp_v2_ptsz` | T | MISSING |
-| `cuStreamBeginCapture` | T | MISSING |
-| `cuStreamBeginCaptureToCig` | T | MISSING |
-| `cuStreamBeginCaptureToCig_ptsz` | T | MISSING |
-| `cuStreamBeginCaptureToGraph` | T | MISSING |
-| `cuStreamBeginCaptureToGraph_ptsz` | T | MISSING |
-| `cuStreamBeginCapture_ptsz` | T | MISSING |
-| `cuStreamBeginCapture_v2` | T | MISSING |
-| `cuStreamBeginCapture_v2_ptsz` | T | MISSING |
-| `cuStreamCopyAttributes` | T | MISSING |
-| `cuStreamCopyAttributes_ptsz` | T | MISSING |
-| `cuStreamCreate` | T | MISSING |
-| `cuStreamCreateWithPriority` | T | MISSING |
-| `cuStreamDestroy` | T | MISSING |
-| `cuStreamDestroy_v2` | T | MISSING |
-| `cuStreamEndCapture` | T | MISSING |
-| `cuStreamEndCaptureToCig` | T | MISSING |
-| `cuStreamEndCaptureToCig_ptsz` | T | MISSING |
-| `cuStreamEndCapture_ptsz` | T | MISSING |
-| `cuStreamGetAttribute` | T | MISSING |
-| `cuStreamGetAttribute_ptsz` | T | MISSING |
-| `cuStreamGetCaptureInfo` | T | MISSING |
-| `cuStreamGetCaptureInfo_ptsz` | T | MISSING |
-| `cuStreamGetCaptureInfo_v2` | T | MISSING |
-| `cuStreamGetCaptureInfo_v2_ptsz` | T | MISSING |
-| `cuStreamGetCaptureInfo_v3` | T | MISSING |
-| `cuStreamGetCaptureInfo_v3_ptsz` | T | MISSING |
-| `cuStreamGetCtx` | T | MISSING |
-| `cuStreamGetCtx_ptsz` | T | MISSING |
-| `cuStreamGetCtx_v2` | T | MISSING |
-| `cuStreamGetCtx_v2_ptsz` | T | MISSING |
-| `cuStreamGetDevResource` | T | MISSING |
-| `cuStreamGetDevResource_ptsz` | T | MISSING |
-| `cuStreamGetDevice` | T | MISSING |
-| `cuStreamGetDevice_ptsz` | T | MISSING |
-| `cuStreamGetFlags` | T | MISSING |
-| `cuStreamGetFlags_ptsz` | T | MISSING |
-| `cuStreamGetGreenCtx` | T | MISSING |
-| `cuStreamGetId` | T | MISSING |
-| `cuStreamGetId_ptsz` | T | MISSING |
-| `cuStreamGetPriority` | T | MISSING |
-| `cuStreamGetPriority_ptsz` | T | MISSING |
-| `cuStreamIsCapturing` | T | MISSING |
-| `cuStreamIsCapturing_ptsz` | T | MISSING |
-| `cuStreamQuery` | T | MISSING |
-| `cuStreamQuery_ptsz` | T | MISSING |
-| `cuStreamSetAttribute` | T | MISSING |
-| `cuStreamSetAttribute_ptsz` | T | MISSING |
-| `cuStreamSynchronize` | T | MISSING |
-| `cuStreamSynchronize_ptsz` | T | MISSING |
-| `cuStreamUpdateCaptureDependencies` | T | MISSING |
-| `cuStreamUpdateCaptureDependencies_ptsz` | T | MISSING |
-| `cuStreamUpdateCaptureDependencies_v2` | T | MISSING |
-| `cuStreamUpdateCaptureDependencies_v2_ptsz` | T | MISSING |
-| `cuStreamWaitEvent` | T | MISSING |
-| `cuStreamWaitEvent_ptsz` | T | MISSING |
-| `cuStreamWaitValue32` | T | MISSING |
-| `cuStreamWaitValue32_ptsz` | T | MISSING |
-| `cuStreamWaitValue32_v2` | T | MISSING |
-| `cuStreamWaitValue32_v2_ptsz` | T | MISSING |
-| `cuStreamWaitValue64` | T | MISSING |
-| `cuStreamWaitValue64_ptsz` | T | MISSING |
-| `cuStreamWaitValue64_v2` | T | MISSING |
-| `cuStreamWaitValue64_v2_ptsz` | T | MISSING |
-| `cuStreamWriteValue32` | T | MISSING |
-| `cuStreamWriteValue32_ptsz` | T | MISSING |
-| `cuStreamWriteValue32_v2` | T | MISSING |
-| `cuStreamWriteValue32_v2_ptsz` | T | MISSING |
-| `cuStreamWriteValue64` | T | MISSING |
-| `cuStreamWriteValue64_ptsz` | T | MISSING |
-| `cuStreamWriteValue64_v2` | T | MISSING |
-| `cuStreamWriteValue64_v2_ptsz` | T | MISSING |
-| `cuSurfObjectCreate` | T | MISSING |
-| `cuSurfObjectDestroy` | T | MISSING |
-| `cuSurfObjectGetResourceDesc` | T | MISSING |
-| `cuSurfRefGetArray` | T | MISSING |
-| `cuSurfRefSetArray` | T | MISSING |
-| `cuTensorMapEncodeIm2col` | T | MISSING |
-| `cuTensorMapEncodeIm2colWide` | T | MISSING |
-| `cuTensorMapEncodeTiled` | T | MISSING |
-| `cuTensorMapReplaceAddress` | T | MISSING |
-| `cuTexObjectCreate` | T | MISSING |
-| `cuTexObjectDestroy` | T | MISSING |
-| `cuTexObjectGetResourceDesc` | T | MISSING |
-| `cuTexObjectGetResourceViewDesc` | T | MISSING |
-| `cuTexObjectGetTextureDesc` | T | MISSING |
-| `cuTexRefCreate` | T | MISSING |
-| `cuTexRefDestroy` | T | MISSING |
-| `cuTexRefGetAddress` | T | MISSING |
-| `cuTexRefGetAddressMode` | T | MISSING |
-| `cuTexRefGetAddress_v2` | T | MISSING |
-| `cuTexRefGetArray` | T | MISSING |
-| `cuTexRefGetBorderColor` | T | MISSING |
-| `cuTexRefGetFilterMode` | T | MISSING |
-| `cuTexRefGetFlags` | T | MISSING |
-| `cuTexRefGetFormat` | T | MISSING |
-| `cuTexRefGetMaxAnisotropy` | T | MISSING |
-| `cuTexRefGetMipmapFilterMode` | T | MISSING |
-| `cuTexRefGetMipmapLevelBias` | T | MISSING |
-| `cuTexRefGetMipmapLevelClamp` | T | MISSING |
-| `cuTexRefGetMipmappedArray` | T | MISSING |
-| `cuTexRefSetAddress` | T | MISSING |
-| `cuTexRefSetAddress2D` | T | MISSING |
-| `cuTexRefSetAddress2D_v2` | T | MISSING |
-| `cuTexRefSetAddress2D_v3` | T | MISSING |
-| `cuTexRefSetAddressMode` | T | MISSING |
-| `cuTexRefSetAddress_v2` | T | MISSING |
-| `cuTexRefSetArray` | T | MISSING |
-| `cuTexRefSetBorderColor` | T | MISSING |
-| `cuTexRefSetFilterMode` | T | MISSING |
-| `cuTexRefSetFlags` | T | MISSING |
-| `cuTexRefSetFormat` | T | MISSING |
-| `cuTexRefSetMaxAnisotropy` | T | MISSING |
-| `cuTexRefSetMipmapFilterMode` | T | MISSING |
-| `cuTexRefSetMipmapLevelBias` | T | MISSING |
-| `cuTexRefSetMipmapLevelClamp` | T | MISSING |
-| `cuTexRefSetMipmappedArray` | T | MISSING |
-| `cuThreadExchangeStreamCaptureMode` | T | MISSING |
-| `cuUserObjectCreate` | T | MISSING |
-| `cuUserObjectRelease` | T | MISSING |
-| `cuUserObjectRetain` | T | MISSING |
-| `cuVDPAUCtxCreate` | T | MISSING |
-| `cuVDPAUCtxCreate_v2` | T | MISSING |
-| `cuVDPAUGetDevice` | T | MISSING |
-| `cuWaitExternalSemaphoresAsync` | T | MISSING |
-| `cuWaitExternalSemaphoresAsync_ptsz` | T | MISSING |
-| `cudbgApiAttach` | T | MISSING |
-| `cudbgApiClientPid` | B | MISSING |
-| `cudbgApiClientRevision` | B | MISSING |
-| `cudbgApiDetach` | T | MISSING |
-| `cudbgApiInit` | T | MISSING |
-| `cudbgAttachHandlerAvailable` | B | MISSING |
-| `cudbgDebuggerCapabilities` | B | MISSING |
-| `cudbgDebuggerInitialized` | B | MISSING |
-| `cudbgDetachSuspendedDevicesMask` | B | MISSING |
-| `cudbgEnableIntegratedMemcheck` | B | MISSING |
-| `cudbgEnableLaunchBlocking` | B | MISSING |
-| `cudbgEnablePreemptionDebugging` | B | MISSING |
-| `cudbgGetAPI` | T | MISSING |
-| `cudbgGetAPIVersion` | T | MISSING |
-| `cudbgInitiateDebuggerAttachProcedureFd` | D | MISSING |
-| `cudbgInjectionPath` | B | MISSING |
-| `cudbgIpcFlag` | B | MISSING |
-| `cudbgMain` | T | MISSING |
-| `cudbgPreInit` | T | MISSING |
-| `cudbgReportAttachProcedureFinished` | T | MISSING |
-| `cudbgReportDriverApiError` | T | MISSING |
-| `cudbgReportDriverApiErrorFlags` | B | MISSING |
-| `cudbgReportDriverInternalError` | T | MISSING |
-| `cudbgReportedDriverApiErrorCode` | B | MISSING |
-| `cudbgReportedDriverApiErrorFuncNameAddr` | B | MISSING |
-| `cudbgReportedDriverApiErrorFuncNameSize` | B | MISSING |
-| `cudbgReportedDriverApiErrorNameAddr` | B | MISSING |
-| `cudbgReportedDriverApiErrorNameSize` | B | MISSING |
-| `cudbgReportedDriverApiErrorSource` | B | MISSING |
-| `cudbgReportedDriverApiErrorStringAddr` | B | MISSING |
-| `cudbgReportedDriverApiErrorStringSize` | B | MISSING |
-| `cudbgReportedDriverInternalErrorCode` | B | MISSING |
-| `cudbgResumeForAttachDetach` | B | MISSING |
-| `cudbgRpcEnabled` | B | MISSING |
-| `cudbgSessionId` | B | MISSING |
-| `cudbgUseExternalDebugger` | B | MISSING |
+| Export | Kind | Native build | Interop build |
+|---|---|---|---|
+| `cuArray3DCreate` | T | MISSING | MISSING |
+| `cuArray3DCreate_v2` | T | MISSING | MISSING |
+| `cuArray3DGetDescriptor` | T | MISSING | MISSING |
+| `cuArray3DGetDescriptor_v2` | T | MISSING | MISSING |
+| `cuArrayCreate` | T | MISSING | MISSING |
+| `cuArrayCreate_v2` | T | MISSING | MISSING |
+| `cuArrayDestroy` | T | MISSING | MISSING |
+| `cuArrayGetDescriptor` | T | MISSING | MISSING |
+| `cuArrayGetDescriptor_v2` | T | MISSING | MISSING |
+| `cuArrayGetMemoryRequirements` | T | MISSING | MISSING |
+| `cuArrayGetPlane` | T | MISSING | MISSING |
+| `cuArrayGetSparseProperties` | T | MISSING | MISSING |
+| `cuCheckpointProcessCheckpoint` | T | MISSING | MISSING |
+| `cuCheckpointProcessGetRestoreThreadId` | T | MISSING | MISSING |
+| `cuCheckpointProcessGetState` | T | MISSING | MISSING |
+| `cuCheckpointProcessLock` | T | MISSING | MISSING |
+| `cuCheckpointProcessRestore` | T | MISSING | MISSING |
+| `cuCheckpointProcessUnlock` | T | MISSING | MISSING |
+| `cuCoredumpDeregisterCompleteCallback` | T | MISSING | MISSING |
+| `cuCoredumpDeregisterStartCallback` | T | MISSING | MISSING |
+| `cuCoredumpGetAttribute` | T | MISSING | MISSING |
+| `cuCoredumpGetAttributeGlobal` | T | MISSING | MISSING |
+| `cuCoredumpRegisterCompleteCallback` | T | MISSING | MISSING |
+| `cuCoredumpRegisterStartCallback` | T | MISSING | MISSING |
+| `cuCoredumpSetAttribute` | T | MISSING | MISSING |
+| `cuCoredumpSetAttributeGlobal` | T | MISSING | MISSING |
+| `cuCtxAttach` | T | MISSING | MISSING |
+| `cuCtxCreate` | T | MISSING | MISSING |
+| `cuCtxCreate_v2` | T | NATIVE | FORWARDED |
+| `cuCtxCreate_v3` | T | MISSING | MISSING |
+| `cuCtxCreate_v4` | T | MISSING | MISSING |
+| `cuCtxDestroy` | T | MISSING | MISSING |
+| `cuCtxDestroy_v2` | T | NATIVE | FORWARDED |
+| `cuCtxDetach` | T | MISSING | MISSING |
+| `cuCtxDisablePeerAccess` | T | MISSING | MISSING |
+| `cuCtxEnablePeerAccess` | T | MISSING | MISSING |
+| `cuCtxFromGreenCtx` | T | MISSING | MISSING |
+| `cuCtxGetApiVersion` | T | MISSING | MISSING |
+| `cuCtxGetCacheConfig` | T | MISSING | MISSING |
+| `cuCtxGetCurrent` | T | MISSING | MISSING |
+| `cuCtxGetDevResource` | T | MISSING | MISSING |
+| `cuCtxGetDevice` | T | MISSING | MISSING |
+| `cuCtxGetDevice_v2` | T | MISSING | MISSING |
+| `cuCtxGetExecAffinity` | T | MISSING | MISSING |
+| `cuCtxGetFlags` | T | MISSING | MISSING |
+| `cuCtxGetId` | T | MISSING | MISSING |
+| `cuCtxGetLimit` | T | MISSING | MISSING |
+| `cuCtxGetSharedMemConfig` | T | MISSING | MISSING |
+| `cuCtxGetStreamPriorityRange` | T | MISSING | MISSING |
+| `cuCtxPopCurrent` | T | MISSING | MISSING |
+| `cuCtxPopCurrent_v2` | T | MISSING | MISSING |
+| `cuCtxPushCurrent` | T | MISSING | MISSING |
+| `cuCtxPushCurrent_v2` | T | MISSING | MISSING |
+| `cuCtxRecordEvent` | T | MISSING | MISSING |
+| `cuCtxResetPersistingL2Cache` | T | MISSING | MISSING |
+| `cuCtxSetCacheConfig` | T | MISSING | MISSING |
+| `cuCtxSetCurrent` | T | MISSING | MISSING |
+| `cuCtxSetFlags` | T | MISSING | MISSING |
+| `cuCtxSetLimit` | T | MISSING | MISSING |
+| `cuCtxSetSharedMemConfig` | T | MISSING | MISSING |
+| `cuCtxSynchronize` | T | NATIVE | MISSING |
+| `cuCtxSynchronize_v2` | T | MISSING | MISSING |
+| `cuCtxWaitEvent` | T | MISSING | MISSING |
+| `cuDestroyExternalMemory` | T | MISSING | MISSING |
+| `cuDestroyExternalSemaphore` | T | MISSING | MISSING |
+| `cuDevResourceGenerateDesc` | T | MISSING | MISSING |
+| `cuDevSmResourceSplit` | T | MISSING | MISSING |
+| `cuDevSmResourceSplitByCount` | T | MISSING | MISSING |
+| `cuDeviceCanAccessPeer` | T | MISSING | MISSING |
+| `cuDeviceComputeCapability` | T | MISSING | MISSING |
+| `cuDeviceGet` | T | NATIVE | FORWARDED |
+| `cuDeviceGetAttribute` | T | MISSING | FORWARDED |
+| `cuDeviceGetByPCIBusId` | T | MISSING | MISSING |
+| `cuDeviceGetCount` | T | NATIVE | MISSING |
+| `cuDeviceGetDefaultMemPool` | T | MISSING | MISSING |
+| `cuDeviceGetDevResource` | T | MISSING | MISSING |
+| `cuDeviceGetExecAffinitySupport` | T | MISSING | MISSING |
+| `cuDeviceGetGraphMemAttribute` | T | MISSING | MISSING |
+| `cuDeviceGetHostAtomicCapabilities` | T | MISSING | MISSING |
+| `cuDeviceGetLuid` | T | MISSING | MISSING |
+| `cuDeviceGetMemPool` | T | MISSING | MISSING |
+| `cuDeviceGetName` | T | MISSING | MISSING |
+| `cuDeviceGetNvSciSyncAttributes` | T | MISSING | MISSING |
+| `cuDeviceGetP2PAtomicCapabilities` | T | MISSING | MISSING |
+| `cuDeviceGetP2PAttribute` | T | MISSING | MISSING |
+| `cuDeviceGetPCIBusId` | T | MISSING | MISSING |
+| `cuDeviceGetProperties` | T | MISSING | MISSING |
+| `cuDeviceGetTexture1DLinearMaxWidth` | T | MISSING | MISSING |
+| `cuDeviceGetUuid` | T | MISSING | MISSING |
+| `cuDeviceGetUuid_v2` | T | MISSING | MISSING |
+| `cuDeviceGraphMemTrim` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxGetState` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxRelease` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxRelease_v2` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxReset` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxReset_v2` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxRetain` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxSetFlags` | T | MISSING | MISSING |
+| `cuDevicePrimaryCtxSetFlags_v2` | T | MISSING | MISSING |
+| `cuDeviceRegisterAsyncNotification` | T | MISSING | MISSING |
+| `cuDeviceSetGraphMemAttribute` | T | MISSING | MISSING |
+| `cuDeviceSetMemPool` | T | MISSING | MISSING |
+| `cuDeviceTotalMem` | T | MISSING | MISSING |
+| `cuDeviceTotalMem_v2` | T | MISSING | MISSING |
+| `cuDeviceUnregisterAsyncNotification` | T | MISSING | MISSING |
+| `cuDriverGetGpuCodeIsaVersion` | T | MISSING | MISSING |
+| `cuDriverGetVersion` | T | NATIVE | NATIVE |
+| `cuEGLApiInit` | T | MISSING | MISSING |
+| `cuEGLStreamConsumerAcquireFrame` | T | MISSING | MISSING |
+| `cuEGLStreamConsumerConnect` | T | MISSING | MISSING |
+| `cuEGLStreamConsumerConnectWithFlags` | T | MISSING | MISSING |
+| `cuEGLStreamConsumerDisconnect` | T | MISSING | MISSING |
+| `cuEGLStreamConsumerReleaseFrame` | T | MISSING | MISSING |
+| `cuEGLStreamProducerConnect` | T | MISSING | MISSING |
+| `cuEGLStreamProducerDisconnect` | T | MISSING | MISSING |
+| `cuEGLStreamProducerPresentFrame` | T | MISSING | MISSING |
+| `cuEGLStreamProducerReturnFrame` | T | MISSING | MISSING |
+| `cuEventCreate` | T | MISSING | MISSING |
+| `cuEventDestroy` | T | MISSING | MISSING |
+| `cuEventDestroy_v2` | T | MISSING | MISSING |
+| `cuEventElapsedTime` | T | MISSING | MISSING |
+| `cuEventElapsedTime_v2` | T | MISSING | MISSING |
+| `cuEventQuery` | T | MISSING | MISSING |
+| `cuEventRecord` | T | MISSING | MISSING |
+| `cuEventRecordWithFlags` | T | MISSING | MISSING |
+| `cuEventRecordWithFlags_ptsz` | T | MISSING | MISSING |
+| `cuEventRecord_ptsz` | T | MISSING | MISSING |
+| `cuEventSynchronize` | T | MISSING | MISSING |
+| `cuExternalMemoryGetMappedBuffer` | T | MISSING | MISSING |
+| `cuExternalMemoryGetMappedMipmappedArray` | T | MISSING | MISSING |
+| `cuFlushGPUDirectRDMAWrites` | T | MISSING | MISSING |
+| `cuFuncGetAttribute` | T | MISSING | MISSING |
+| `cuFuncGetModule` | T | MISSING | MISSING |
+| `cuFuncGetName` | T | MISSING | MISSING |
+| `cuFuncGetParamCount` | T | MISSING | MISSING |
+| `cuFuncGetParamInfo` | T | MISSING | MISSING |
+| `cuFuncIsLoaded` | T | MISSING | MISSING |
+| `cuFuncLoad` | T | MISSING | MISSING |
+| `cuFuncSetAttribute` | T | MISSING | MISSING |
+| `cuFuncSetBlockShape` | T | MISSING | MISSING |
+| `cuFuncSetCacheConfig` | T | MISSING | MISSING |
+| `cuFuncSetSharedMemConfig` | T | MISSING | MISSING |
+| `cuFuncSetSharedSize` | T | MISSING | MISSING |
+| `cuGLCtxCreate` | T | MISSING | MISSING |
+| `cuGLCtxCreate_v2` | T | MISSING | MISSING |
+| `cuGLGetDevices` | T | MISSING | MISSING |
+| `cuGLGetDevices_v2` | T | MISSING | MISSING |
+| `cuGLInit` | T | MISSING | MISSING |
+| `cuGLMapBufferObject` | T | MISSING | MISSING |
+| `cuGLMapBufferObjectAsync` | T | MISSING | MISSING |
+| `cuGLMapBufferObjectAsync_v2` | T | MISSING | MISSING |
+| `cuGLMapBufferObjectAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuGLMapBufferObject_v2` | T | MISSING | MISSING |
+| `cuGLMapBufferObject_v2_ptds` | T | MISSING | MISSING |
+| `cuGLRegisterBufferObject` | T | MISSING | MISSING |
+| `cuGLSetBufferObjectMapFlags` | T | MISSING | MISSING |
+| `cuGLUnmapBufferObject` | T | MISSING | MISSING |
+| `cuGLUnmapBufferObjectAsync` | T | MISSING | MISSING |
+| `cuGLUnregisterBufferObject` | T | MISSING | MISSING |
+| `cuGetErrorName` | T | NATIVE | NATIVE |
+| `cuGetErrorString` | T | NATIVE | NATIVE |
+| `cuGetExportTable` | T | MISSING | FORWARDED |
+| `cuGetProcAddress` | T | MISSING | FORWARDED |
+| `cuGetProcAddress_v2` | T | MISSING | FORWARDED |
+| `cuGraphAddBatchMemOpNode` | T | MISSING | MISSING |
+| `cuGraphAddChildGraphNode` | T | MISSING | MISSING |
+| `cuGraphAddDependencies` | T | MISSING | MISSING |
+| `cuGraphAddDependencies_v2` | T | MISSING | MISSING |
+| `cuGraphAddEmptyNode` | T | MISSING | MISSING |
+| `cuGraphAddEventRecordNode` | T | MISSING | MISSING |
+| `cuGraphAddEventWaitNode` | T | MISSING | MISSING |
+| `cuGraphAddExternalSemaphoresSignalNode` | T | MISSING | MISSING |
+| `cuGraphAddExternalSemaphoresWaitNode` | T | MISSING | MISSING |
+| `cuGraphAddHostNode` | T | MISSING | MISSING |
+| `cuGraphAddKernelNode` | T | MISSING | MISSING |
+| `cuGraphAddKernelNode_v2` | T | MISSING | MISSING |
+| `cuGraphAddMemAllocNode` | T | MISSING | MISSING |
+| `cuGraphAddMemFreeNode` | T | MISSING | MISSING |
+| `cuGraphAddMemcpyNode` | T | MISSING | MISSING |
+| `cuGraphAddMemsetNode` | T | MISSING | MISSING |
+| `cuGraphAddNode` | T | MISSING | MISSING |
+| `cuGraphAddNode_v2` | T | MISSING | MISSING |
+| `cuGraphBatchMemOpNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphBatchMemOpNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphChildGraphNodeGetGraph` | T | MISSING | MISSING |
+| `cuGraphClone` | T | MISSING | MISSING |
+| `cuGraphConditionalHandleCreate` | T | MISSING | MISSING |
+| `cuGraphCreate` | T | MISSING | MISSING |
+| `cuGraphDebugDotPrint` | T | MISSING | MISSING |
+| `cuGraphDestroy` | T | MISSING | MISSING |
+| `cuGraphDestroyNode` | T | MISSING | MISSING |
+| `cuGraphEventRecordNodeGetEvent` | T | MISSING | MISSING |
+| `cuGraphEventRecordNodeSetEvent` | T | MISSING | MISSING |
+| `cuGraphEventWaitNodeGetEvent` | T | MISSING | MISSING |
+| `cuGraphEventWaitNodeSetEvent` | T | MISSING | MISSING |
+| `cuGraphExecBatchMemOpNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExecChildGraphNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExecDestroy` | T | MISSING | MISSING |
+| `cuGraphExecEventRecordNodeSetEvent` | T | MISSING | MISSING |
+| `cuGraphExecEventWaitNodeSetEvent` | T | MISSING | MISSING |
+| `cuGraphExecExternalSemaphoresSignalNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExecExternalSemaphoresWaitNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExecGetFlags` | T | MISSING | MISSING |
+| `cuGraphExecGetId` | T | MISSING | MISSING |
+| `cuGraphExecHostNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExecKernelNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExecKernelNodeSetParams_v2` | T | MISSING | MISSING |
+| `cuGraphExecMemcpyNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExecMemsetNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExecNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExecUpdate` | T | MISSING | MISSING |
+| `cuGraphExecUpdate_v2` | T | MISSING | MISSING |
+| `cuGraphExternalSemaphoresSignalNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphExternalSemaphoresSignalNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphExternalSemaphoresWaitNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphExternalSemaphoresWaitNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphGetEdges` | T | MISSING | MISSING |
+| `cuGraphGetEdges_v2` | T | MISSING | MISSING |
+| `cuGraphGetId` | T | MISSING | MISSING |
+| `cuGraphGetNodes` | T | MISSING | MISSING |
+| `cuGraphGetRootNodes` | T | MISSING | MISSING |
+| `cuGraphHostNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphHostNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphInstantiate` | T | MISSING | MISSING |
+| `cuGraphInstantiateWithFlags` | T | MISSING | MISSING |
+| `cuGraphInstantiateWithParams` | T | MISSING | MISSING |
+| `cuGraphInstantiateWithParams_ptsz` | T | MISSING | MISSING |
+| `cuGraphInstantiate_v2` | T | MISSING | MISSING |
+| `cuGraphKernelNodeCopyAttributes` | T | MISSING | MISSING |
+| `cuGraphKernelNodeGetAttribute` | T | MISSING | MISSING |
+| `cuGraphKernelNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphKernelNodeGetParams_v2` | T | MISSING | MISSING |
+| `cuGraphKernelNodeSetAttribute` | T | MISSING | MISSING |
+| `cuGraphKernelNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphKernelNodeSetParams_v2` | T | MISSING | MISSING |
+| `cuGraphLaunch` | T | MISSING | MISSING |
+| `cuGraphLaunch_ptsz` | T | MISSING | MISSING |
+| `cuGraphMemAllocNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphMemFreeNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphMemcpyNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphMemcpyNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphMemsetNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphMemsetNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphNodeFindInClone` | T | MISSING | MISSING |
+| `cuGraphNodeGetContainingGraph` | T | MISSING | MISSING |
+| `cuGraphNodeGetDependencies` | T | MISSING | MISSING |
+| `cuGraphNodeGetDependencies_v2` | T | MISSING | MISSING |
+| `cuGraphNodeGetDependentNodes` | T | MISSING | MISSING |
+| `cuGraphNodeGetDependentNodes_v2` | T | MISSING | MISSING |
+| `cuGraphNodeGetEnabled` | T | MISSING | MISSING |
+| `cuGraphNodeGetLocalId` | T | MISSING | MISSING |
+| `cuGraphNodeGetParams` | T | MISSING | MISSING |
+| `cuGraphNodeGetToolsId` | T | MISSING | MISSING |
+| `cuGraphNodeGetType` | T | MISSING | MISSING |
+| `cuGraphNodeSetEnabled` | T | MISSING | MISSING |
+| `cuGraphNodeSetParams` | T | MISSING | MISSING |
+| `cuGraphReleaseUserObject` | T | MISSING | MISSING |
+| `cuGraphRemoveDependencies` | T | MISSING | MISSING |
+| `cuGraphRemoveDependencies_v2` | T | MISSING | MISSING |
+| `cuGraphRetainUserObject` | T | MISSING | MISSING |
+| `cuGraphUpload` | T | MISSING | MISSING |
+| `cuGraphUpload_ptsz` | T | MISSING | MISSING |
+| `cuGraphicsEGLRegisterImage` | T | MISSING | MISSING |
+| `cuGraphicsGLRegisterBuffer` | T | MISSING | MISSING |
+| `cuGraphicsGLRegisterImage` | T | MISSING | MISSING |
+| `cuGraphicsMapResources` | T | MISSING | MISSING |
+| `cuGraphicsMapResources_ptsz` | T | MISSING | MISSING |
+| `cuGraphicsResourceGetMappedEglFrame` | T | MISSING | MISSING |
+| `cuGraphicsResourceGetMappedMipmappedArray` | T | MISSING | MISSING |
+| `cuGraphicsResourceGetMappedPointer` | T | MISSING | MISSING |
+| `cuGraphicsResourceGetMappedPointer_v2` | T | MISSING | MISSING |
+| `cuGraphicsResourceSetMapFlags` | T | MISSING | MISSING |
+| `cuGraphicsResourceSetMapFlags_v2` | T | MISSING | MISSING |
+| `cuGraphicsSubResourceGetMappedArray` | T | MISSING | MISSING |
+| `cuGraphicsUnmapResources` | T | MISSING | MISSING |
+| `cuGraphicsUnmapResources_ptsz` | T | MISSING | MISSING |
+| `cuGraphicsUnregisterResource` | T | MISSING | MISSING |
+| `cuGraphicsVDPAURegisterOutputSurface` | T | MISSING | MISSING |
+| `cuGraphicsVDPAURegisterVideoSurface` | T | MISSING | MISSING |
+| `cuGreenCtxCreate` | T | MISSING | MISSING |
+| `cuGreenCtxDestroy` | T | MISSING | MISSING |
+| `cuGreenCtxGetDevResource` | T | MISSING | MISSING |
+| `cuGreenCtxGetId` | T | MISSING | MISSING |
+| `cuGreenCtxRecordEvent` | T | MISSING | MISSING |
+| `cuGreenCtxStreamCreate` | T | MISSING | MISSING |
+| `cuGreenCtxWaitEvent` | T | MISSING | MISSING |
+| `cuImportExternalMemory` | T | MISSING | MISSING |
+| `cuImportExternalSemaphore` | T | MISSING | MISSING |
+| `cuInit` | T | NATIVE | FORWARDED |
+| `cuIpcCloseMemHandle` | T | MISSING | MISSING |
+| `cuIpcGetEventHandle` | T | MISSING | MISSING |
+| `cuIpcGetMemHandle` | T | MISSING | MISSING |
+| `cuIpcOpenEventHandle` | T | MISSING | MISSING |
+| `cuIpcOpenMemHandle` | T | MISSING | MISSING |
+| `cuIpcOpenMemHandle_v2` | T | MISSING | MISSING |
+| `cuKernelGetAttribute` | T | MISSING | MISSING |
+| `cuKernelGetFunction` | T | MISSING | MISSING |
+| `cuKernelGetLibrary` | T | MISSING | MISSING |
+| `cuKernelGetName` | T | MISSING | MISSING |
+| `cuKernelGetParamCount` | T | MISSING | MISSING |
+| `cuKernelGetParamInfo` | T | MISSING | MISSING |
+| `cuKernelSetAttribute` | T | MISSING | MISSING |
+| `cuKernelSetCacheConfig` | T | MISSING | MISSING |
+| `cuLaunch` | T | MISSING | MISSING |
+| `cuLaunchCooperativeKernel` | T | MISSING | MISSING |
+| `cuLaunchCooperativeKernelMultiDevice` | T | MISSING | MISSING |
+| `cuLaunchCooperativeKernel_ptsz` | T | MISSING | MISSING |
+| `cuLaunchGrid` | T | MISSING | MISSING |
+| `cuLaunchGridAsync` | T | MISSING | MISSING |
+| `cuLaunchHostFunc` | T | MISSING | MISSING |
+| `cuLaunchHostFunc_ptsz` | T | MISSING | MISSING |
+| `cuLaunchHostFunc_v2` | T | MISSING | MISSING |
+| `cuLaunchHostFunc_v2_ptsz` | T | MISSING | MISSING |
+| `cuLaunchKernel` | T | MISSING | MISSING |
+| `cuLaunchKernelEx` | T | MISSING | MISSING |
+| `cuLaunchKernelEx_ptsz` | T | MISSING | MISSING |
+| `cuLaunchKernel_ptsz` | T | MISSING | MISSING |
+| `cuLibraryEnumerateKernels` | T | MISSING | MISSING |
+| `cuLibraryGetGlobal` | T | MISSING | MISSING |
+| `cuLibraryGetKernel` | T | MISSING | MISSING |
+| `cuLibraryGetKernelCount` | T | MISSING | MISSING |
+| `cuLibraryGetManaged` | T | MISSING | MISSING |
+| `cuLibraryGetModule` | T | MISSING | MISSING |
+| `cuLibraryGetUnifiedFunction` | T | MISSING | MISSING |
+| `cuLibraryLoadData` | T | MISSING | MISSING |
+| `cuLibraryLoadFromFile` | T | MISSING | MISSING |
+| `cuLibraryUnload` | T | MISSING | MISSING |
+| `cuLinkAddData` | T | MISSING | MISSING |
+| `cuLinkAddData_v2` | T | MISSING | FORWARDED |
+| `cuLinkAddFile` | T | MISSING | MISSING |
+| `cuLinkAddFile_v2` | T | MISSING | MISSING |
+| `cuLinkComplete` | T | MISSING | FORWARDED |
+| `cuLinkCreate` | T | MISSING | MISSING |
+| `cuLinkCreate_v2` | T | MISSING | FORWARDED |
+| `cuLinkDestroy` | T | MISSING | FORWARDED |
+| `cuLogsCurrent` | T | MISSING | MISSING |
+| `cuLogsDumpToFile` | T | MISSING | MISSING |
+| `cuLogsDumpToMemory` | T | MISSING | MISSING |
+| `cuLogsRegisterCallback` | T | MISSING | MISSING |
+| `cuLogsUnregisterCallback` | T | MISSING | MISSING |
+| `cuMemAddressFree` | T | MISSING | FORWARDED |
+| `cuMemAddressReserve` | T | MISSING | FORWARDED |
+| `cuMemAdvise` | T | MISSING | MISSING |
+| `cuMemAdvise_v2` | T | MISSING | MISSING |
+| `cuMemAlloc` | T | MISSING | MISSING |
+| `cuMemAllocAsync` | T | MISSING | MISSING |
+| `cuMemAllocAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemAllocFromPoolAsync` | T | MISSING | MISSING |
+| `cuMemAllocFromPoolAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemAllocHost` | T | MISSING | MISSING |
+| `cuMemAllocHost_v2` | T | MISSING | MISSING |
+| `cuMemAllocManaged` | T | MISSING | MISSING |
+| `cuMemAllocPitch` | T | MISSING | MISSING |
+| `cuMemAllocPitch_v2` | T | MISSING | MISSING |
+| `cuMemAlloc_v2` | T | NATIVE | MISSING |
+| `cuMemBatchDecompressAsync` | T | MISSING | MISSING |
+| `cuMemBatchDecompressAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemCreate` | T | MISSING | FORWARDED |
+| `cuMemDiscardAndPrefetchBatchAsync` | T | MISSING | MISSING |
+| `cuMemDiscardAndPrefetchBatchAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemDiscardBatchAsync` | T | MISSING | MISSING |
+| `cuMemDiscardBatchAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemExportToShareableHandle` | T | MISSING | MISSING |
+| `cuMemFree` | T | MISSING | MISSING |
+| `cuMemFreeAsync` | T | MISSING | MISSING |
+| `cuMemFreeAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemFreeHost` | T | NATIVE | MISSING |
+| `cuMemFree_v2` | T | NATIVE | MISSING |
+| `cuMemGetAccess` | T | MISSING | MISSING |
+| `cuMemGetAddressRange` | T | MISSING | MISSING |
+| `cuMemGetAddressRange_v2` | T | MISSING | MISSING |
+| `cuMemGetAllocationGranularity` | T | MISSING | FORWARDED |
+| `cuMemGetAllocationPropertiesFromHandle` | T | MISSING | MISSING |
+| `cuMemGetAttribute` | T | MISSING | MISSING |
+| `cuMemGetAttribute_v2` | T | MISSING | MISSING |
+| `cuMemGetDefaultMemPool` | T | MISSING | MISSING |
+| `cuMemGetHandleForAddressRange` | T | MISSING | MISSING |
+| `cuMemGetInfo` | T | MISSING | MISSING |
+| `cuMemGetInfo_v2` | T | MISSING | MISSING |
+| `cuMemGetMemPool` | T | MISSING | MISSING |
+| `cuMemHostAlloc` | T | NATIVE | MISSING |
+| `cuMemHostGetDevicePointer` | T | MISSING | MISSING |
+| `cuMemHostGetDevicePointer_v2` | T | NATIVE | MISSING |
+| `cuMemHostGetFlags` | T | MISSING | MISSING |
+| `cuMemHostRegister` | T | MISSING | MISSING |
+| `cuMemHostRegister_v2` | T | MISSING | MISSING |
+| `cuMemHostUnregister` | T | MISSING | MISSING |
+| `cuMemImportFromShareableHandle` | T | MISSING | MISSING |
+| `cuMemMap` | T | MISSING | FORWARDED |
+| `cuMemMapArrayAsync` | T | MISSING | MISSING |
+| `cuMemMapArrayAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemPoolCreate` | T | MISSING | MISSING |
+| `cuMemPoolDestroy` | T | MISSING | MISSING |
+| `cuMemPoolExportPointer` | T | MISSING | MISSING |
+| `cuMemPoolExportToShareableHandle` | T | MISSING | MISSING |
+| `cuMemPoolGetAccess` | T | MISSING | MISSING |
+| `cuMemPoolGetAttribute` | T | MISSING | MISSING |
+| `cuMemPoolImportFromShareableHandle` | T | MISSING | MISSING |
+| `cuMemPoolImportPointer` | T | MISSING | MISSING |
+| `cuMemPoolSetAccess` | T | MISSING | MISSING |
+| `cuMemPoolSetAttribute` | T | MISSING | MISSING |
+| `cuMemPoolTrimTo` | T | MISSING | MISSING |
+| `cuMemPrefetchAsync` | T | MISSING | MISSING |
+| `cuMemPrefetchAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemPrefetchAsync_v2` | T | MISSING | MISSING |
+| `cuMemPrefetchAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemPrefetchBatchAsync` | T | MISSING | MISSING |
+| `cuMemPrefetchBatchAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemRangeGetAttribute` | T | MISSING | MISSING |
+| `cuMemRangeGetAttributes` | T | MISSING | MISSING |
+| `cuMemRelease` | T | MISSING | FORWARDED |
+| `cuMemRetainAllocationHandle` | T | MISSING | MISSING |
+| `cuMemSetAccess` | T | MISSING | FORWARDED |
+| `cuMemSetMemPool` | T | MISSING | MISSING |
+| `cuMemUnmap` | T | MISSING | FORWARDED |
+| `cuMemcpy` | T | MISSING | MISSING |
+| `cuMemcpy2D` | T | MISSING | MISSING |
+| `cuMemcpy2DAsync` | T | MISSING | MISSING |
+| `cuMemcpy2DAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpy2DAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemcpy2DUnaligned` | T | MISSING | MISSING |
+| `cuMemcpy2DUnaligned_v2` | T | MISSING | MISSING |
+| `cuMemcpy2DUnaligned_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpy2D_v2` | T | MISSING | MISSING |
+| `cuMemcpy2D_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpy3D` | T | MISSING | MISSING |
+| `cuMemcpy3DAsync` | T | MISSING | MISSING |
+| `cuMemcpy3DAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpy3DAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemcpy3DBatchAsync` | T | MISSING | MISSING |
+| `cuMemcpy3DBatchAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemcpy3DBatchAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpy3DBatchAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemcpy3DPeer` | T | MISSING | MISSING |
+| `cuMemcpy3DPeerAsync` | T | MISSING | MISSING |
+| `cuMemcpy3DPeerAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemcpy3DPeer_ptds` | T | MISSING | MISSING |
+| `cuMemcpy3DWithAttributesAsync` | T | MISSING | MISSING |
+| `cuMemcpy3DWithAttributesAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemcpy3D_v2` | T | MISSING | MISSING |
+| `cuMemcpy3D_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpyAsync` | T | MISSING | MISSING |
+| `cuMemcpyAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemcpyAtoA` | T | MISSING | MISSING |
+| `cuMemcpyAtoA_v2` | T | MISSING | MISSING |
+| `cuMemcpyAtoA_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpyAtoD` | T | MISSING | MISSING |
+| `cuMemcpyAtoD_v2` | T | MISSING | MISSING |
+| `cuMemcpyAtoD_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpyAtoH` | T | MISSING | MISSING |
+| `cuMemcpyAtoHAsync` | T | MISSING | MISSING |
+| `cuMemcpyAtoHAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpyAtoHAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemcpyAtoH_v2` | T | MISSING | MISSING |
+| `cuMemcpyAtoH_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpyBatchAsync` | T | MISSING | MISSING |
+| `cuMemcpyBatchAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemcpyBatchAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpyBatchAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemcpyDtoA` | T | MISSING | MISSING |
+| `cuMemcpyDtoA_v2` | T | MISSING | MISSING |
+| `cuMemcpyDtoA_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpyDtoD` | T | MISSING | MISSING |
+| `cuMemcpyDtoDAsync` | T | MISSING | MISSING |
+| `cuMemcpyDtoDAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpyDtoDAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemcpyDtoD_v2` | T | NATIVE | MISSING |
+| `cuMemcpyDtoD_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpyDtoH` | T | MISSING | MISSING |
+| `cuMemcpyDtoHAsync` | T | MISSING | MISSING |
+| `cuMemcpyDtoHAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpyDtoHAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemcpyDtoH_v2` | T | NATIVE | MISSING |
+| `cuMemcpyDtoH_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpyHtoA` | T | MISSING | MISSING |
+| `cuMemcpyHtoAAsync` | T | MISSING | MISSING |
+| `cuMemcpyHtoAAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpyHtoAAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemcpyHtoA_v2` | T | MISSING | MISSING |
+| `cuMemcpyHtoA_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpyHtoD` | T | MISSING | MISSING |
+| `cuMemcpyHtoDAsync` | T | MISSING | MISSING |
+| `cuMemcpyHtoDAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpyHtoDAsync_v2_ptsz` | T | MISSING | MISSING |
+| `cuMemcpyHtoD_v2` | T | NATIVE | MISSING |
+| `cuMemcpyHtoD_v2_ptds` | T | MISSING | MISSING |
+| `cuMemcpyPeer` | T | MISSING | MISSING |
+| `cuMemcpyPeerAsync` | T | MISSING | MISSING |
+| `cuMemcpyPeerAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemcpyPeer_ptds` | T | MISSING | MISSING |
+| `cuMemcpyWithAttributesAsync` | T | MISSING | MISSING |
+| `cuMemcpyWithAttributesAsync_ptsz` | T | MISSING | MISSING |
+| `cuMemcpy_ptds` | T | MISSING | MISSING |
+| `cuMemsetD16` | T | MISSING | MISSING |
+| `cuMemsetD16Async` | T | MISSING | MISSING |
+| `cuMemsetD16Async_ptsz` | T | MISSING | MISSING |
+| `cuMemsetD16_v2` | T | MISSING | MISSING |
+| `cuMemsetD16_v2_ptds` | T | MISSING | MISSING |
+| `cuMemsetD2D16` | T | MISSING | MISSING |
+| `cuMemsetD2D16Async` | T | MISSING | MISSING |
+| `cuMemsetD2D16Async_ptsz` | T | MISSING | MISSING |
+| `cuMemsetD2D16_v2` | T | MISSING | MISSING |
+| `cuMemsetD2D16_v2_ptds` | T | MISSING | MISSING |
+| `cuMemsetD2D32` | T | MISSING | MISSING |
+| `cuMemsetD2D32Async` | T | MISSING | MISSING |
+| `cuMemsetD2D32Async_ptsz` | T | MISSING | MISSING |
+| `cuMemsetD2D32_v2` | T | MISSING | MISSING |
+| `cuMemsetD2D32_v2_ptds` | T | MISSING | MISSING |
+| `cuMemsetD2D8` | T | MISSING | MISSING |
+| `cuMemsetD2D8Async` | T | MISSING | MISSING |
+| `cuMemsetD2D8Async_ptsz` | T | MISSING | MISSING |
+| `cuMemsetD2D8_v2` | T | MISSING | MISSING |
+| `cuMemsetD2D8_v2_ptds` | T | MISSING | MISSING |
+| `cuMemsetD32` | T | MISSING | MISSING |
+| `cuMemsetD32Async` | T | MISSING | MISSING |
+| `cuMemsetD32Async_ptsz` | T | MISSING | MISSING |
+| `cuMemsetD32_v2` | T | MISSING | MISSING |
+| `cuMemsetD32_v2_ptds` | T | MISSING | MISSING |
+| `cuMemsetD8` | T | MISSING | MISSING |
+| `cuMemsetD8Async` | T | MISSING | MISSING |
+| `cuMemsetD8Async_ptsz` | T | MISSING | MISSING |
+| `cuMemsetD8_v2` | T | NATIVE | MISSING |
+| `cuMemsetD8_v2_ptds` | T | MISSING | MISSING |
+| `cuMipmappedArrayCreate` | T | MISSING | MISSING |
+| `cuMipmappedArrayDestroy` | T | MISSING | MISSING |
+| `cuMipmappedArrayGetLevel` | T | MISSING | MISSING |
+| `cuMipmappedArrayGetMemoryRequirements` | T | MISSING | MISSING |
+| `cuMipmappedArrayGetSparseProperties` | T | MISSING | MISSING |
+| `cuModuleEnumerateFunctions` | T | MISSING | MISSING |
+| `cuModuleGetFunction` | T | MISSING | FORWARDED |
+| `cuModuleGetFunctionCount` | T | MISSING | MISSING |
+| `cuModuleGetGlobal` | T | MISSING | MISSING |
+| `cuModuleGetGlobal_v2` | T | MISSING | MISSING |
+| `cuModuleGetLoadingMode` | T | MISSING | MISSING |
+| `cuModuleGetSurfRef` | T | MISSING | MISSING |
+| `cuModuleGetTexRef` | T | MISSING | MISSING |
+| `cuModuleLoad` | T | MISSING | MISSING |
+| `cuModuleLoadData` | T | MISSING | MISSING |
+| `cuModuleLoadDataEx` | T | MISSING | FORWARDED |
+| `cuModuleLoadFatBinary` | T | MISSING | MISSING |
+| `cuModuleUnload` | T | MISSING | FORWARDED |
+| `cuMulticastAddDevice` | T | MISSING | MISSING |
+| `cuMulticastBindAddr` | T | MISSING | MISSING |
+| `cuMulticastBindAddr_v2` | T | MISSING | MISSING |
+| `cuMulticastBindMem` | T | MISSING | MISSING |
+| `cuMulticastBindMem_v2` | T | MISSING | MISSING |
+| `cuMulticastCreate` | T | MISSING | MISSING |
+| `cuMulticastGetGranularity` | T | MISSING | MISSING |
+| `cuMulticastUnbind` | T | MISSING | MISSING |
+| `cuOccupancyAvailableDynamicSMemPerBlock` | T | MISSING | MISSING |
+| `cuOccupancyMaxActiveBlocksPerMultiprocessor` | T | MISSING | MISSING |
+| `cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags` | T | MISSING | MISSING |
+| `cuOccupancyMaxActiveClusters` | T | MISSING | MISSING |
+| `cuOccupancyMaxPotentialBlockSize` | T | MISSING | MISSING |
+| `cuOccupancyMaxPotentialBlockSizeWithFlags` | T | MISSING | MISSING |
+| `cuOccupancyMaxPotentialClusterSize` | T | MISSING | MISSING |
+| `cuParamSetSize` | T | MISSING | MISSING |
+| `cuParamSetTexRef` | T | MISSING | MISSING |
+| `cuParamSetf` | T | MISSING | MISSING |
+| `cuParamSeti` | T | MISSING | MISSING |
+| `cuParamSetv` | T | MISSING | MISSING |
+| `cuPointerGetAttribute` | T | MISSING | MISSING |
+| `cuPointerGetAttributes` | T | MISSING | MISSING |
+| `cuPointerSetAttribute` | T | MISSING | MISSING |
+| `cuProfilerInitialize` | T | MISSING | MISSING |
+| `cuProfilerStart` | T | MISSING | MISSING |
+| `cuProfilerStop` | T | MISSING | MISSING |
+| `cuSignalExternalSemaphoresAsync` | T | MISSING | MISSING |
+| `cuSignalExternalSemaphoresAsync_ptsz` | T | MISSING | MISSING |
+| `cuStreamAddCallback` | T | MISSING | MISSING |
+| `cuStreamAddCallback_ptsz` | T | MISSING | MISSING |
+| `cuStreamAttachMemAsync` | T | MISSING | MISSING |
+| `cuStreamAttachMemAsync_ptsz` | T | MISSING | MISSING |
+| `cuStreamBatchMemOp` | T | MISSING | MISSING |
+| `cuStreamBatchMemOp_ptsz` | T | MISSING | MISSING |
+| `cuStreamBatchMemOp_v2` | T | MISSING | MISSING |
+| `cuStreamBatchMemOp_v2_ptsz` | T | MISSING | MISSING |
+| `cuStreamBeginCapture` | T | MISSING | MISSING |
+| `cuStreamBeginCaptureToCig` | T | MISSING | MISSING |
+| `cuStreamBeginCaptureToCig_ptsz` | T | MISSING | MISSING |
+| `cuStreamBeginCaptureToGraph` | T | MISSING | MISSING |
+| `cuStreamBeginCaptureToGraph_ptsz` | T | MISSING | MISSING |
+| `cuStreamBeginCapture_ptsz` | T | MISSING | MISSING |
+| `cuStreamBeginCapture_v2` | T | MISSING | MISSING |
+| `cuStreamBeginCapture_v2_ptsz` | T | MISSING | MISSING |
+| `cuStreamCopyAttributes` | T | MISSING | MISSING |
+| `cuStreamCopyAttributes_ptsz` | T | MISSING | MISSING |
+| `cuStreamCreate` | T | MISSING | MISSING |
+| `cuStreamCreateWithPriority` | T | MISSING | MISSING |
+| `cuStreamDestroy` | T | MISSING | MISSING |
+| `cuStreamDestroy_v2` | T | MISSING | MISSING |
+| `cuStreamEndCapture` | T | MISSING | MISSING |
+| `cuStreamEndCaptureToCig` | T | MISSING | MISSING |
+| `cuStreamEndCaptureToCig_ptsz` | T | MISSING | MISSING |
+| `cuStreamEndCapture_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetAttribute` | T | MISSING | MISSING |
+| `cuStreamGetAttribute_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetCaptureInfo` | T | MISSING | MISSING |
+| `cuStreamGetCaptureInfo_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetCaptureInfo_v2` | T | MISSING | MISSING |
+| `cuStreamGetCaptureInfo_v2_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetCaptureInfo_v3` | T | MISSING | MISSING |
+| `cuStreamGetCaptureInfo_v3_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetCtx` | T | MISSING | MISSING |
+| `cuStreamGetCtx_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetCtx_v2` | T | MISSING | MISSING |
+| `cuStreamGetCtx_v2_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetDevResource` | T | MISSING | MISSING |
+| `cuStreamGetDevResource_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetDevice` | T | MISSING | MISSING |
+| `cuStreamGetDevice_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetFlags` | T | MISSING | MISSING |
+| `cuStreamGetFlags_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetGreenCtx` | T | MISSING | MISSING |
+| `cuStreamGetId` | T | MISSING | MISSING |
+| `cuStreamGetId_ptsz` | T | MISSING | MISSING |
+| `cuStreamGetPriority` | T | MISSING | MISSING |
+| `cuStreamGetPriority_ptsz` | T | MISSING | MISSING |
+| `cuStreamIsCapturing` | T | MISSING | MISSING |
+| `cuStreamIsCapturing_ptsz` | T | MISSING | MISSING |
+| `cuStreamQuery` | T | MISSING | MISSING |
+| `cuStreamQuery_ptsz` | T | MISSING | MISSING |
+| `cuStreamSetAttribute` | T | MISSING | MISSING |
+| `cuStreamSetAttribute_ptsz` | T | MISSING | MISSING |
+| `cuStreamSynchronize` | T | MISSING | MISSING |
+| `cuStreamSynchronize_ptsz` | T | MISSING | MISSING |
+| `cuStreamUpdateCaptureDependencies` | T | MISSING | MISSING |
+| `cuStreamUpdateCaptureDependencies_ptsz` | T | MISSING | MISSING |
+| `cuStreamUpdateCaptureDependencies_v2` | T | MISSING | MISSING |
+| `cuStreamUpdateCaptureDependencies_v2_ptsz` | T | MISSING | MISSING |
+| `cuStreamWaitEvent` | T | MISSING | MISSING |
+| `cuStreamWaitEvent_ptsz` | T | MISSING | MISSING |
+| `cuStreamWaitValue32` | T | MISSING | MISSING |
+| `cuStreamWaitValue32_ptsz` | T | MISSING | MISSING |
+| `cuStreamWaitValue32_v2` | T | MISSING | MISSING |
+| `cuStreamWaitValue32_v2_ptsz` | T | MISSING | MISSING |
+| `cuStreamWaitValue64` | T | MISSING | MISSING |
+| `cuStreamWaitValue64_ptsz` | T | MISSING | MISSING |
+| `cuStreamWaitValue64_v2` | T | MISSING | MISSING |
+| `cuStreamWaitValue64_v2_ptsz` | T | MISSING | MISSING |
+| `cuStreamWriteValue32` | T | MISSING | MISSING |
+| `cuStreamWriteValue32_ptsz` | T | MISSING | MISSING |
+| `cuStreamWriteValue32_v2` | T | MISSING | MISSING |
+| `cuStreamWriteValue32_v2_ptsz` | T | MISSING | MISSING |
+| `cuStreamWriteValue64` | T | MISSING | MISSING |
+| `cuStreamWriteValue64_ptsz` | T | MISSING | MISSING |
+| `cuStreamWriteValue64_v2` | T | MISSING | MISSING |
+| `cuStreamWriteValue64_v2_ptsz` | T | MISSING | MISSING |
+| `cuSurfObjectCreate` | T | MISSING | MISSING |
+| `cuSurfObjectDestroy` | T | MISSING | MISSING |
+| `cuSurfObjectGetResourceDesc` | T | MISSING | MISSING |
+| `cuSurfRefGetArray` | T | MISSING | MISSING |
+| `cuSurfRefSetArray` | T | MISSING | MISSING |
+| `cuTensorMapEncodeIm2col` | T | MISSING | MISSING |
+| `cuTensorMapEncodeIm2colWide` | T | MISSING | MISSING |
+| `cuTensorMapEncodeTiled` | T | MISSING | MISSING |
+| `cuTensorMapReplaceAddress` | T | MISSING | MISSING |
+| `cuTexObjectCreate` | T | MISSING | MISSING |
+| `cuTexObjectDestroy` | T | MISSING | MISSING |
+| `cuTexObjectGetResourceDesc` | T | MISSING | MISSING |
+| `cuTexObjectGetResourceViewDesc` | T | MISSING | MISSING |
+| `cuTexObjectGetTextureDesc` | T | MISSING | MISSING |
+| `cuTexRefCreate` | T | MISSING | MISSING |
+| `cuTexRefDestroy` | T | MISSING | MISSING |
+| `cuTexRefGetAddress` | T | MISSING | MISSING |
+| `cuTexRefGetAddressMode` | T | MISSING | MISSING |
+| `cuTexRefGetAddress_v2` | T | MISSING | MISSING |
+| `cuTexRefGetArray` | T | MISSING | MISSING |
+| `cuTexRefGetBorderColor` | T | MISSING | MISSING |
+| `cuTexRefGetFilterMode` | T | MISSING | MISSING |
+| `cuTexRefGetFlags` | T | MISSING | MISSING |
+| `cuTexRefGetFormat` | T | MISSING | MISSING |
+| `cuTexRefGetMaxAnisotropy` | T | MISSING | MISSING |
+| `cuTexRefGetMipmapFilterMode` | T | MISSING | MISSING |
+| `cuTexRefGetMipmapLevelBias` | T | MISSING | MISSING |
+| `cuTexRefGetMipmapLevelClamp` | T | MISSING | MISSING |
+| `cuTexRefGetMipmappedArray` | T | MISSING | MISSING |
+| `cuTexRefSetAddress` | T | MISSING | MISSING |
+| `cuTexRefSetAddress2D` | T | MISSING | MISSING |
+| `cuTexRefSetAddress2D_v2` | T | MISSING | MISSING |
+| `cuTexRefSetAddress2D_v3` | T | MISSING | MISSING |
+| `cuTexRefSetAddressMode` | T | MISSING | MISSING |
+| `cuTexRefSetAddress_v2` | T | MISSING | MISSING |
+| `cuTexRefSetArray` | T | MISSING | MISSING |
+| `cuTexRefSetBorderColor` | T | MISSING | MISSING |
+| `cuTexRefSetFilterMode` | T | MISSING | MISSING |
+| `cuTexRefSetFlags` | T | MISSING | MISSING |
+| `cuTexRefSetFormat` | T | MISSING | MISSING |
+| `cuTexRefSetMaxAnisotropy` | T | MISSING | MISSING |
+| `cuTexRefSetMipmapFilterMode` | T | MISSING | MISSING |
+| `cuTexRefSetMipmapLevelBias` | T | MISSING | MISSING |
+| `cuTexRefSetMipmapLevelClamp` | T | MISSING | MISSING |
+| `cuTexRefSetMipmappedArray` | T | MISSING | MISSING |
+| `cuThreadExchangeStreamCaptureMode` | T | MISSING | MISSING |
+| `cuUserObjectCreate` | T | MISSING | MISSING |
+| `cuUserObjectRelease` | T | MISSING | MISSING |
+| `cuUserObjectRetain` | T | MISSING | MISSING |
+| `cuVDPAUCtxCreate` | T | MISSING | MISSING |
+| `cuVDPAUCtxCreate_v2` | T | MISSING | MISSING |
+| `cuVDPAUGetDevice` | T | MISSING | MISSING |
+| `cuWaitExternalSemaphoresAsync` | T | MISSING | MISSING |
+| `cuWaitExternalSemaphoresAsync_ptsz` | T | MISSING | MISSING |
+| `cudbgApiAttach` | T | MISSING | MISSING |
+| `cudbgApiClientPid` | B | MISSING | MISSING |
+| `cudbgApiClientRevision` | B | MISSING | MISSING |
+| `cudbgApiDetach` | T | MISSING | MISSING |
+| `cudbgApiInit` | T | MISSING | MISSING |
+| `cudbgAttachHandlerAvailable` | B | MISSING | MISSING |
+| `cudbgDebuggerCapabilities` | B | MISSING | MISSING |
+| `cudbgDebuggerInitialized` | B | MISSING | MISSING |
+| `cudbgDetachSuspendedDevicesMask` | B | MISSING | MISSING |
+| `cudbgEnableIntegratedMemcheck` | B | MISSING | MISSING |
+| `cudbgEnableLaunchBlocking` | B | MISSING | MISSING |
+| `cudbgEnablePreemptionDebugging` | B | MISSING | MISSING |
+| `cudbgGetAPI` | T | MISSING | MISSING |
+| `cudbgGetAPIVersion` | T | MISSING | MISSING |
+| `cudbgInitiateDebuggerAttachProcedureFd` | D | MISSING | MISSING |
+| `cudbgInjectionPath` | B | MISSING | MISSING |
+| `cudbgIpcFlag` | B | MISSING | MISSING |
+| `cudbgMain` | T | MISSING | MISSING |
+| `cudbgPreInit` | T | MISSING | MISSING |
+| `cudbgReportAttachProcedureFinished` | T | MISSING | MISSING |
+| `cudbgReportDriverApiError` | T | MISSING | MISSING |
+| `cudbgReportDriverApiErrorFlags` | B | MISSING | MISSING |
+| `cudbgReportDriverInternalError` | T | MISSING | MISSING |
+| `cudbgReportedDriverApiErrorCode` | B | MISSING | MISSING |
+| `cudbgReportedDriverApiErrorFuncNameAddr` | B | MISSING | MISSING |
+| `cudbgReportedDriverApiErrorFuncNameSize` | B | MISSING | MISSING |
+| `cudbgReportedDriverApiErrorNameAddr` | B | MISSING | MISSING |
+| `cudbgReportedDriverApiErrorNameSize` | B | MISSING | MISSING |
+| `cudbgReportedDriverApiErrorSource` | B | MISSING | MISSING |
+| `cudbgReportedDriverApiErrorStringAddr` | B | MISSING | MISSING |
+| `cudbgReportedDriverApiErrorStringSize` | B | MISSING | MISSING |
+| `cudbgReportedDriverInternalErrorCode` | B | MISSING | MISSING |
+| `cudbgResumeForAttachDetach` | B | MISSING | MISSING |
+| `cudbgRpcEnabled` | B | MISSING | MISSING |
+| `cudbgSessionId` | B | MISSING | MISSING |
+| `cudbgUseExternalDebugger` | B | MISSING | MISSING |

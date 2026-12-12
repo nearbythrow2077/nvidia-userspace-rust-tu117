@@ -7,6 +7,7 @@ use super::{
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::os::fd::AsRawFd;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 // Policy for this 4 GiB board. Leave the ring and GR registration window
@@ -93,10 +94,25 @@ pub(super) fn map_range(
     uvm(fd, 0x21, &mut map, 9260)
 }
 
-/// A CPU-visible RM buffer with a context-local GPU mapping. The context
-/// borrow prevents normal teardown while there are live allocations.
+pub(super) enum ContextRef<'a> {
+    Borrowed(&'a Context),
+    Shared(Rc<Context>),
+}
+
+impl std::ops::Deref for ContextRef<'_> {
+    type Target = Context;
+    fn deref(&self) -> &Context {
+        match self {
+            Self::Borrowed(ctx) => ctx,
+            Self::Shared(ctx) => ctx,
+        }
+    }
+}
+
+/// A CPU-visible RM buffer with a context-local GPU mapping. A borrow
+/// or a shared owner keeps the context alive until the allocation drops.
 pub struct Allocation<'a> {
-    pub(super) context: &'a Context,
+    pub(super) context: ContextRef<'a>,
     base: u64,
     bytes: usize,
     handle: Option<u32>,
@@ -115,11 +131,28 @@ impl Context {
     /// Map one allocation into both address spaces. Device allocations
     /// consume BAR1 while mapped. Intended for small, idle-context probes.
     pub fn allocate(&self, kind: MemoryKind, bytes: usize) -> Result<Allocation<'_>> {
-        let (base, size) = self.ranges.borrow_mut().reserve(bytes)?;
+        Self::allocate_in(ContextRef::Borrowed(self), kind, bytes)
+    }
+
+    /// For handle registries which retain allocations across API calls.
+    pub fn allocate_shared(
+        self: &Rc<Self>,
+        kind: MemoryKind,
+        bytes: usize,
+    ) -> Result<Allocation<'static>> {
+        Self::allocate_in(ContextRef::Shared(Rc::clone(self)), kind, bytes)
+    }
+
+    fn allocate_in(
+        context: ContextRef<'_>,
+        kind: MemoryKind,
+        bytes: usize,
+    ) -> Result<Allocation<'_>> {
+        let (base, size) = context.ranges.borrow_mut().reserve(bytes)?;
         // Construct the guard before locking RM so every failure drops the
         // lock before cleanup tries to reacquire it.
         let mut allocation = Allocation {
-            context: self,
+            context,
             base,
             bytes,
             handle: None,
@@ -127,7 +160,7 @@ impl Context {
             has_range: false,
             released: false,
         };
-        let owner = &*self.owner;
+        let owner = &*allocation.context.owner;
         let mut rm = owner.rm.lock().map_err(|_| ContextError::Driver(999))?;
         let (class, mut params) = kind.request(rm.root().0, size);
         let handle = rm
@@ -144,14 +177,20 @@ impl Context {
             size,
             super::MapKind::Memory(kind),
         )?);
-        create_range(self.uvm(), base, size)?;
+        create_range(allocation.context.uvm(), base, size)?;
         allocation.has_range = true;
-        map_range(self.uvm(), &rm, owner, handle, base, size)?;
+        map_range(allocation.context.uvm(), &rm, owner, handle, base, size)?;
+        drop(rm);
         Ok(allocation)
     }
 }
 
 impl Allocation<'_> {
+    /// Raw CPU mapping, valid only until the owning allocation is freed.
+    pub fn cpu_address(&self) -> *mut std::ffi::c_void {
+        self.cpu.as_ref().unwrap().ptr.as_ptr()
+    }
+
     pub fn gpu_address(&self) -> u64 {
         self.base
     }
