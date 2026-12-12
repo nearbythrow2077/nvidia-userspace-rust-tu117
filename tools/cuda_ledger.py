@@ -7,7 +7,13 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "evidence/parity/cuda-ledger.md"
-NATIVE = {"cuDriverGetVersion", "cuGetErrorName", "cuGetErrorString"}
+METADATA = {"cuDriverGetVersion", "cuGetErrorName", "cuGetErrorString"}
+NATIVE = METADATA | {
+    "cuInit", "cuDeviceGet", "cuDeviceGetCount", "cuCtxCreate_v2", "cuCtxDestroy_v2",
+    "cuCtxSynchronize", "cuMemAlloc_v2", "cuMemFree_v2", "cuMemHostAlloc",
+    "cuMemHostGetDevicePointer_v2", "cuMemFreeHost", "cuMemcpyHtoD_v2",
+    "cuMemcpyDtoH_v2", "cuMemcpyDtoD_v2", "cuMemsetD8_v2",
+}
 FORWARDED = {
     "cuInit", "cuDeviceGet", "cuCtxCreate_v2", "cuCtxDestroy_v2",
     "cuModuleLoadDataEx", "cuModuleGetFunction", "cuModuleUnload",
@@ -27,14 +33,14 @@ def symbols(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original", type=Path, default=Path("/usr/lib/x86_64-linux-gnu/libcuda.so.595.112.07"))
-    parser.add_argument("--native", type=Path, default=ROOT / "target/release/libnvidia_userspace_re.so")
-    parser.add_argument("--interop", type=Path, default=ROOT / "target/interop/release/libnvidia_userspace_re.so")
+    parser.add_argument("--native", type=Path, default=ROOT / "target/cuda/libcuda.so.1")
+    parser.add_argument("--interop", type=Path, default=ROOT / "target/cuda-interop/libcuda.so.1")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     oracle = symbols(args.original)
-    for path, expected in [(args.native, NATIVE), (args.interop, NATIVE | FORWARDED)]:
+    for path, expected in [(args.native, NATIVE), (args.interop, METADATA | FORWARDED)]:
         built = symbols(path)
-        actual = {name for name in built if name in oracle or name.startswith("cu")}
+        actual = set(built)
         if actual != expected:
             parser.error(f"{path} has unexpected or absent CUDA symbols {sorted(actual ^ expected)}")
         for name in expected:
@@ -46,20 +52,23 @@ def main():
         "# CUDA export ledger", "",
         f"Reference `{args.original.name}` (amd64), SHA-256 `{digest}`.", "",
         f"{len(oracle)} dynamic definitions including debugger data. "
-        f"{len(NATIVE)} NATIVE, {len(FORWARDED)} FORWARDED, "
-        f"{len(oracle.keys() - NATIVE - FORWARDED)} MISSING.", "",
-        "NATIVE covers the CPU metadata cases in [verify_cuda.py](../../validation/verify_cuda.py). "
-        "FORWARDED requires the optional `vendor-interop` build and is absent by default. "
+        f"Native build: {len(NATIVE)} NATIVE, 0 FORWARDED, {len(oracle) - len(NATIVE)} MISSING. "
+        f"Interop build: {len(METADATA)} NATIVE, {len(FORWARDED)} FORWARDED, "
+        f"{len(oracle.keys() - METADATA - FORWARDED)} MISSING.", "",
+        "Scope covers [CPU metadata](../../validation/verify_cuda.py) and "
+        "[TU117 synchronous memory cases](../cuda/driver-abi.md). "
+        "The two builds use separate context ownership. "
         "Calls through vendor-returned function pointers and tables also run in the vendor driver. "
         "MISSING includes internal Rust work without a validated CUDA ABI. "
         "The table excludes runtime lookup tables and hidden symbols.", "",
         "Regenerate with `python3 tools/cuda_ledger.py` after the two release builds "
         "described in the [README](../../README.md). The kind column uses GNU nm notation.", "",
-        "| Export | Kind | Status |", "|---|---|---|",
+        "| Export | Kind | Native build | Interop build |", "|---|---|---|---|",
     ]
     for name, kind in sorted(oracle.items()):
-        status = "NATIVE" if name in NATIVE else "FORWARDED" if name in FORWARDED else "MISSING"
-        lines.append(f"| `{name}` | {kind} | {status} |")
+        native = "NATIVE" if name in NATIVE else "MISSING"
+        interop = "NATIVE" if name in METADATA else "FORWARDED" if name in FORWARDED else "MISSING"
+        lines.append(f"| `{name}` | {kind} | {native} | {interop} |")
     content = "\n".join(lines) + "\n"
     if args.check:
         if LEDGER.read_text() != content:

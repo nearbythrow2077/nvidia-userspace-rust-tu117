@@ -2,7 +2,11 @@
 //! installed NVIDIA libraries. Handles and returned function pointers retain
 //! their vendor ABI and lifetime rules.
 
+#[cfg(not(feature = "driver-abi"))]
 const CUDA_LIBRARY: &CStr = c"libcuda.so.1";
+// A scratch libcuda.so.1 must avoid resolving its own SONAME.
+#[cfg(feature = "driver-abi")]
+const CUDA_LIBRARY: &CStr = c"/usr/lib/x86_64-linux-gnu/libcuda.so.595.112.07";
 include!("vendor_cuda.rs");
 
 fn vulkan_library() -> Result<&'static Library, i32> {

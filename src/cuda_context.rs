@@ -307,6 +307,10 @@ impl ContextDevice {
         self.create(false)
     }
 
+    pub fn create_copy_context(&self) -> Result<Context> {
+        self.create(true)
+    }
+
     fn create(&self, enable_copy: bool) -> Result<Context> {
         let uvm_fd = open_device("/dev/nvidia-uvm")?;
         let mut context = Context {
