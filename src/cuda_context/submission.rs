@@ -1,4 +1,4 @@
-//! Synchronous C5B5 operations on the compute channel's copy subchannel.
+//! Synchronous C5B5 and C5C0 operations on a single compute channel.
 use super::{
     Allocation, Context, ContextDevice, ContextError, DeviceConnection, MapKind, Mapping,
     MemoryKind, RING_ENTRIES, Result, RmClient, USERD_OFFSET, cpu_map,
@@ -64,7 +64,7 @@ impl Context {
             .as_ref()
             .ok_or(ContextError::InvalidContext)?;
         Ok(CopyQueue {
-            buffer: self.allocate(MemoryKind::PinnedHost, FENCE + 4)?,
+            buffer: self.allocate(MemoryKind::PinnedHost, FENCE + 32)?,
         })
     }
 
@@ -74,12 +74,12 @@ impl Context {
             .as_ref()
             .ok_or(ContextError::InvalidContext)?;
         Ok(CopyQueue {
-            buffer: self.allocate_shared(MemoryKind::PinnedHost, FENCE + 4)?,
+            buffer: self.allocate_shared(MemoryKind::PinnedHost, FENCE + 32)?,
         })
     }
 }
 
-/// Serial, context-local copies only. No arbitrary command stream submission.
+/// Serial, context-local transfers and grids. No arbitrary command stream submission.
 pub struct CopyQueue<'a> {
     buffer: Allocation<'a>,
 }
@@ -125,29 +125,63 @@ impl CopyQueue<'_> {
         &mut self,
         encode: impl FnOnce(&mut PushBuffer) -> std::result::Result<(), EncodeError>,
     ) -> Result<()> {
+        let mut pb = self.begin()?;
+        encode(&mut pb).map_err(ContextError::Encode)?;
+        pb.release(self.buffer.gpu_address() + FENCE as u64, 1)
+            .map_err(ContextError::Encode)?;
+        self.submit(pb, false)
+    }
+
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    pub(crate) fn launch(
+        &mut self,
+        grid: &crate::tu117_push::compute::Grid,
+        scratch: &mut Allocation<'_>,
+    ) -> Result<()> {
+        use crate::tu117_push::compute::{LOCAL_BYTES, SPAN_BYTES};
+        let span = self.address(scratch, 0, SPAN_BYTES + LOCAL_BYTES + 256)?;
+        let local = span + u64::from(SPAN_BYTES);
+        let qmd = local + u64::from(LOCAL_BYTES);
+        let completion = self.buffer.gpu_address() + FENCE as u64;
+        let descriptor = grid
+            .descriptor(completion, 1)
+            .map_err(ContextError::Encode)?;
+        let mut pb = self.begin()?;
+        pb.compute_setup(local, span)
+            .map_err(ContextError::Encode)?;
+        pb.inline_grid(qmd, &descriptor)
+            .map_err(ContextError::Encode)?;
+        pb.report_grid(completion + 16)
+            .map_err(ContextError::Encode)?;
+        self.submit(pb, true)
+    }
+
+    fn begin(&self) -> Result<PushBuffer> {
         let state = self.buffer.context.submission.as_ref().unwrap();
         if state.pending.get() {
             return Err(ContextError::Timeout);
-        }
-        let ctx = &*self.buffer.context;
-        let (_, put) = ctx.gpfifo_indices();
-        if put >= RING_ENTRIES {
-            return Err(ContextError::InvalidContext);
         }
         let mut pb = PushBuffer::default();
         if !state.bound.get() {
             pb.bind_compute();
             pb.bind_copy();
         }
-        encode(&mut pb).map_err(ContextError::Encode)?;
+        Ok(pb)
+    }
+
+    fn submit(&mut self, pb: PushBuffer, compute: bool) -> Result<()> {
+        let (_, put) = self.buffer.context.gpfifo_indices();
+        if put >= RING_ENTRIES {
+            return Err(ContextError::InvalidContext);
+        }
         let base = self.buffer.gpu_address();
-        pb.release(base + FENCE as u64, 1)
-            .map_err(ContextError::Encode)?;
         let entry = pb.gpfifo_entry(base).map_err(ContextError::Encode)?;
+        // The recorded C5C0 entry uses SYNC_WAIT.
+        let entry = entry | (u64::from(compute) << 41);
         if std::mem::size_of_val(pb.words()) > FENCE {
             return Err(ContextError::InvalidSize);
         }
-        self.buffer.write(FENCE, &[0; 4])?;
+        self.buffer.write(FENCE, &[0; 32])?;
         for (i, word) in pb.words().iter().enumerate() {
             self.buffer.write(i * 4, &word.to_le_bytes())?;
         }
@@ -180,6 +214,10 @@ impl CopyQueue<'_> {
         // A failed wait poisons the entire context, including other queues.
         self.buffer
             .wait_for_word(FENCE, 1, Duration::from_secs(2))?;
+        if compute {
+            self.buffer
+                .wait_for_word(FENCE + 16, 1, Duration::from_secs(2))?;
+        }
         state.pending.set(false);
         state.bound.set(true);
         Ok(())

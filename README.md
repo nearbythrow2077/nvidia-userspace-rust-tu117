@@ -215,10 +215,12 @@ without loading libcuda. This Rust API is separate from the Driver API exports.
 ## CUDA export status
 
 `tools/build_cuda.sh` builds a separate Driver API target at
-`target/cuda/libcuda.so.1`. Its [24 scoped exports](evidence/cuda/driver-abi.md)
+`target/cuda/libcuda.so.1`. Its [25 scoped exports](evidence/cuda/driver-abi.md)
 cover metadata, versioned procedure lookup, initialization, a thread-local
 context stack, synchronous memory operations and file-based SM75 module
-metadata for single-entry cubins and PTX. Native kernel launch and cudart remain incomplete.
+loading for single-entry cubins and PTX. [Native kernel launch](evidence/cuda/compute.md)
+passed 195 vector grids with the same cubin as NVIDIA. Shared cudart
+startup still requires additional device and context APIs.
 Keep the loader path local to the process.
 
 ```sh
@@ -239,7 +241,7 @@ library. Work reached through procedure or table lookup is vendor execution.
 The [forwarded ggml-cuda tests](evidence/cuda/ggml-linkage.md) passed
 23,771 supported CUDA0 cases and matched vendor text generation with
 12 layers offloaded. The native build still lacks nine direct imports
-for this backend, private runtime tables and kernel launch.
+for this backend, private runtime tables and support for complex kernels.
 
 
 The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds
@@ -320,4 +322,4 @@ Once the driver and display checks pass and launch support is ready, omit
 `--vendor-interop` selects a separate forwarded run. The runner records
 library opens and fails if the native case loads the vendor driver. Both
 samples matched the vendor using the optional bridge on TU117. Native
-launch support remains pending.
+shared-runtime support remains pending.

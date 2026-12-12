@@ -122,6 +122,22 @@ impl PushBuffer {
         Ok(())
     }
 
+    /// C5C0 report semaphore, four-word release after the inline descriptor.
+    pub fn report_grid(&mut self, address: u64) -> Result<(), EncodeError> {
+        if address == 0 || address >= 1 << 40 {
+            return Err(EncodeError::Address);
+        }
+        if !address.is_multiple_of(16) {
+            return Err(EncodeError::Alignment);
+        }
+        self.method(
+            COMPUTE,
+            0x1b00,
+            &[(address >> 32) as u32, address as u32, 1, 4],
+        );
+        Ok(())
+    }
+
     pub fn inline_grid(&mut self, address: u64, descriptor: &[u32; 64]) -> Result<(), EncodeError> {
         check_range(address, 256)?;
         if address & 255 != 0 {

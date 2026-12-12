@@ -36,7 +36,7 @@ Mapped host pointers and GPU addresses can differ. Device allocations retain
 a CPU map and consume BAR1. Copies require nonzero sizes and separate buffers
 for DtoD. Pageable host transfers use staging. Failures outside tested cases
 have partial status translation. Asynchronous execution,
-private export tables, module linking and kernel launches need separate validation.
+private export tables and module linking need separate validation.
 
 ## Procedure lookup
 
@@ -44,7 +44,7 @@ The loader test compares returned addresses with the expected symbol in
 each library, including the legacy and five-argument cuGetProcAddress ABIs.
 It also invokes cuDriverGetVersion through a resolved pointer and checks
 the owning file by device and inode. The [differential probe](../../validation/verify_cuda_lookup.py)
-passed 870 comparisons against 595.112.07, including optional query output,
+passed 906 comparisons against 595.112.07, including optional query output,
 invalid flags, out-of-range versions, missing names and output-slot changes.
 
 The native resolver exposes only implemented signatures. For example,
@@ -72,5 +72,5 @@ The native module holds the parsed image in host memory for the lifetime
 of its context or until unload. It supports one scalar entry with the
 observed parameter layout. PTX beginning with a version directive goes
 through the installed /usr/bin/ptxas at -O3. Only register count and binary
-version attributes are implemented. Device code residency, relocation,
-fatbins, in-memory module inputs and kernel launch remain open.
+version attributes are implemented. Device code residency and synchronous cuLaunchKernel passed the
+[vector tests](compute.md). Relocation, fatbins and in-memory module inputs remain open.

@@ -12,6 +12,7 @@ pub(super) struct Module {
     image: Vec<u8>,
     name: String,
     function: usize,
+    resident: Option<Buffer>,
 }
 
 impl Module {
@@ -42,6 +43,7 @@ impl Module {
             image,
             name,
             function: NEXT.fetch_add(1, Ordering::Relaxed),
+            resident: None,
         })
     }
 }
@@ -126,5 +128,99 @@ pub unsafe extern "C" fn cuFuncGetAttribute(
         // SAFETY: CUDA requires a writable int output slot.
         unsafe { out.write(value) };
         Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuLaunchKernel(
+    function: *mut c_void,
+    gx: u32,
+    gy: u32,
+    gz: u32,
+    bx: u32,
+    by: u32,
+    bz: u32,
+    shared: u32,
+    stream: *mut c_void,
+    params: *const *const u8,
+    extra: *const *const u8,
+) -> i32 {
+    use crate::tu117_push::compute::{Grid, LOCAL_BYTES, SPAN_BYTES};
+    current(|session| {
+        if shared != 0 || !stream.is_null() || !extra.is_null() {
+            return Err(UNSUPPORTED);
+        }
+        if params.is_null() {
+            return Err(INVALID);
+        }
+        let module = session
+            .modules
+            .values_mut()
+            .find(|m| m.function == function as usize)
+            .ok_or(INVALID_HANDLE)?;
+        let kernel =
+            cubin::Kernel::parse(&module.image, &module.name).map_err(|_| INVALID_IMAGE)?;
+        if kernel
+            .argument_ranges()
+            .first()
+            .is_none_or(|range| range.start < 0x160)
+        {
+            return Err(UNSUPPORTED);
+        }
+        let mut values = Vec::new();
+        for (index, range) in kernel.argument_ranges().iter().enumerate() {
+            // SAFETY: the launch ABI requires one readable pointer per parameter
+            // and the corresponding scalar storage described by the cubin.
+            let ptr = unsafe { params.add(index).read() };
+            if ptr.is_null() {
+                return Err(INVALID);
+            }
+            values.push(unsafe { std::slice::from_raw_parts(ptr, range.len()) });
+        }
+        let mut bank = kernel.constant0(&values).map_err(|_| INVALID)?;
+        let code_bytes = u32::try_from(kernel.text.len()).map_err(|_| INVALID_IMAGE)?;
+        let constant_bytes = u32::try_from(bank.len()).map_err(|_| INVALID_IMAGE)?;
+        if constant_bytes > 65536 {
+            return Err(UNSUPPORTED);
+        }
+        // Keep 4 KiB of additional mapped storage past the last instruction.
+        // Bank zero has its own 64 KiB range before the program.
+        const CODE: usize = 65536;
+        if module.resident.is_none() {
+            let mut buffer = session
+                .context
+                .allocate_shared(MemoryKind::Device, CODE + kernel.text.len() + 4096)
+                .map_err(error)?;
+            buffer.write(CODE, kernel.text).map_err(error)?;
+            module.resident = Some(buffer);
+        }
+        let buffer = module.resident.as_mut().ok_or(INVALID_HANDLE)?;
+        let grid = Grid {
+            blocks: [gx, gy, gz],
+            threads: [bx, by, bz],
+            registers: kernel.registers,
+            program: buffer.gpu_address() + CODE as u64,
+            program_bytes: code_bytes,
+            constant: buffer.gpu_address(),
+            constant_bytes,
+        };
+        grid.set_parameters(&mut bank).map_err(|_| INVALID)?;
+        buffer.write(0, &bank).map_err(error)?;
+        if session.scratch.is_none() {
+            session.scratch = Some(
+                session
+                    .context
+                    .allocate_shared(
+                        MemoryKind::Device,
+                        (SPAN_BYTES + LOCAL_BYTES + 256) as usize,
+                    )
+                    .map_err(error)?,
+            );
+        }
+        session
+            .queue
+            .borrow_mut()
+            .launch(&grid, session.scratch.as_mut().ok_or(BAD_CONTEXT)?)
+            .map_err(error)
     })
 }
