@@ -28,7 +28,7 @@ defines CREATE_EXTERNAL_RANGE, MAP_EXTERNAL_ALLOCATION and FREE.
 uvm_va_range.c routes FREE to the external range by exact base address.
 The Rust allocator uses 64 KiB granularity and a private 4 GiB window above
 the ring and channel resources. These are local policy choices. CPU addresses
-come from mmap and may differ from GPU addresses. Device buffers consume BAR1.
+come from mmap and may differ from GPU addresses. CPU-visible device buffers consume BAR1.
 
 ## Reproduction
 
@@ -60,3 +60,34 @@ in the Rust process, hang or crash was observed.
 |---|---|
 | `ev_5bd22108abed63e73c3984ea9c142630c95e6ef6aec8dd8d346e81efb219e5b9` | [one byte](c1-live/tiny.json) |
 | `ev_7d29cf339ac1ab73e597a0ca2f79a8e9c2e9245b27ce9d67d85debe2d0d26078` | [stress](c1-live/stress.json) |
+
+## Driver allocations above BAR1
+
+On this board `nvidia-smi -q -d MEMORY` showed 256 MiB of BAR1.
+The first native ggml run reaching the large GET_ROWS inputs logged RM
+mapping failures for allocations between 293.52 and 1070.04 MiB.
+The Rust Driver API now omits CPU mappings for ordinary device buffers,
+VMM backing and launch scratch. RM allocation and UVM placement still
+supply real GPU storage. Host transfers still use the copy engine.
+CPU-visible code, parameter buffers and the submission queue retain
+their maps. The original CPU-mapping probe is unchanged.
+
+The [large allocation test](../../validation/cuda/large.c) in
+`python3 validation/verify_cuda_device.py` checks both cuMemAlloc and
+VMM with 384 MiB allocations. It uploads 257 bytes at the start, copies
+them to the far end, overwrites the original and reads back the copy.
+Both drivers matched, SHA-256 Evidence ID
+`ev_3ec40cc49737c19544913ac27d45c66b57c75ce5f7b8dbfca1f585178fca7e11`.
+
+The unmodified CUDA0 GET_ROWS group passed 242/242 supported cases
+with no allocation errors. 24 cases were unsupported by ggml. During
+the run, 1107 MiB of framebuffer memory was in use with 6 MiB of BAR1.
+The following differential subset compared driver opens and both large
+case names, SHA-256 Evidence ID
+`ev_54b1ff109891c47e488310c4360e53b0999ac517e798b962996259cb373ad492`.
+
+```sh
+python3 validation/verify_cuda_ggml.py --bin-dir "$HOME/Projects/llama.cpp/build/bin" \
+    --op GET_ROWS --pattern '^type=(f32|q4_0),n=256,m=80000' \
+    --outdir "target/rows-$(date +%s)"
+```

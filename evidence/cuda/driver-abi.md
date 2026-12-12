@@ -32,9 +32,8 @@ Rust static library with a CUDA-only export map in a scratch directory.
 This is a single-device Linux x86-64 path. Context ownership is thread-local.
 Handles cannot migrate across threads. Context flags support the default
 and MAP_HOST, and pinned allocations support the default and DEVICEMAP.
-Mapped host pointers and GPU addresses can differ. Device allocations retain
-a CPU map and consume BAR1. Copies require nonzero sizes and separate buffers
-for DtoD. Pageable host transfers use staging. Failures outside tested cases
+Mapped host pointers and GPU addresses can differ. Device allocations use GPU-only mappings.
+Copies require nonzero sizes and disjoint ranges for DtoD. Pageable host transfers use staging. Failures outside tested cases
 have partial status translation. Asynchronous execution,
 instrumentation and module linking need separate validation.
 
@@ -143,7 +142,7 @@ This subset supports one device, whole allocation mappings, no export
 handles, zero address hint, one active mapping per physical allocation,
 and read/write access. A context-local allocator reserves high virtual
 addresses. cuMemMap creates the UVM range and cuMemSetAccess installs
-the mapping. Physical buffers still consume BAR1. Device copy operations
+the mapping. Physical buffers are GPU-only. Device copy operations
 spanning separate physical allocations are outside this probe.
 
 ## Maximum dynamic shared memory

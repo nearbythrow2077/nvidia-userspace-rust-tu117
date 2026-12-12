@@ -178,10 +178,7 @@ pub unsafe extern "C" fn cuMemAlloc_v2(out: *mut u64, bytes: usize) -> i32 {
         if out.is_null() || bytes == 0 {
             return Err(INVALID);
         }
-        let buf = s
-            .context
-            .allocate_shared(MemoryKind::Device, bytes)
-            .map_err(error)?;
+        let buf = s.context.device_buffer(bytes).map_err(error)?;
         let ptr = buf.gpu_address();
         s.device.insert(ptr, RefCell::new(buf));
         // SAFETY: the checked output receives an owned GPU address.
