@@ -41,6 +41,8 @@ pub enum ContextError {
     InvalidSize,
     OutOfAddressSpace,
     OutOfBounds,
+    Unaligned,
+    Timeout,
     Io(&'static str, io::Error),
     Resource(&'static str, i32),
     Uvm(u32, u32),
