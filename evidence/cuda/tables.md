@@ -61,3 +61,21 @@ instrumentation entry. The buffers now reserve 16 bytes per index. Both
 failures were reproduced and resolved without a GPU hang. The original
 VMM-enabled ggml build subsequently detected the GPU and stopped on the
 missing cuMemGetAllocationGranularity symbol.
+
+## Multi-entry and aggregate follow-up
+
+The [aggregate test](../../validation/cuda/aggregate.cu) selects two
+different functions from one nvcc translation unit. The first consumes a
+12-byte uint3 and the second an 80-byte struct on the same nonblocking
+stream. An event orders completion before an asynchronous download.
+All 20 integers matched the CPU calculation and the vendor child. The
+[updated report](c4-live/aggregate.json) has SHA-256 Evidence ID
+`ev_0070508e1a2676a32831dafbe31f2af8c1ebf796ac61e732b2a98af2c349ac552`.
+
+The upper bits of the observed KPARAM_INFO word give the argument byte
+count after shifting by 18. The low 18 bits must match 0x1f000.
+Text, constant bank and parameter metadata are now checked per entry.
+The loader rejects selected kernels needing executable relocations,
+auxiliary constant bank 2 or nonempty static shared storage. The driver's
+PCI bus query also matched the vendor for capacities 8, 12, 13, 16 and 32,
+including truncation status and untouched bytes.

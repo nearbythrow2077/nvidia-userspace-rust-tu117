@@ -44,7 +44,7 @@ The loader test compares returned addresses with the expected symbol in
 each library, including the legacy and five-argument cuGetProcAddress ABIs.
 It also invokes cuDriverGetVersion through a resolved pointer and checks
 the owning file by device and inode. The [differential probe](../../validation/verify_cuda_lookup.py)
-passed 2130 comparisons against 595.112.07, including optional query output,
+passed 2166 comparisons against 595.112.07, including optional query output,
 invalid flags, out-of-range versions, missing names and output-slot changes.
 
 The native resolver exposes only implemented signatures. For example,
@@ -69,11 +69,11 @@ a stable function handle for repeated lookup, 301 for a missing file and
 500 for a missing symbol. All context and module lifecycle calls succeeded.
 
 The native module holds the parsed image in host memory for the lifetime
-of its context or until unload. It supports one scalar entry with the
+of its context or until unload. It supports multiple entries with the
 observed parameter layout. PTX beginning with a version directive goes
 through the installed /usr/bin/ptxas at -O3. Only register count and binary
 version attributes are implemented. Device code residency and synchronous cuLaunchKernel passed the
-[vector tests](compute.md). The [CUDA 12 runtime](tables.md) also loads single-entry fatbins. Relocations remain open.
+[vector tests](compute.md). The [CUDA 12 runtime](tables.md) also loads multi-entry fatbins. Relocations remain open.
 
 ## TU117 device metadata
 

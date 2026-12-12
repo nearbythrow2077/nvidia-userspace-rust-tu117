@@ -215,3 +215,28 @@ fn tu117_limit(attribute: i32) -> Option<i32> {
         _ => return None,
     })
 }
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuDeviceGetPCIBusId(out: *mut c_char, length: i32, ordinal: i32) -> i32 {
+    status((|| {
+        let d = device(ordinal)?.info();
+        if length <= 0 || out.is_null() {
+            return Err(INVALID);
+        }
+        let bus = format!(
+            "{:04x}:{:02x}:{:02x}.{}",
+            d.pci_domain, d.pci_bus, d.pci_device, d.pci_function
+        );
+        let copied = bus.len().min(length as usize - 1);
+        // SAFETY: the caller supplies at least length writable bytes.
+        unsafe {
+            out.cast::<u8>()
+                .copy_from_nonoverlapping(bus.as_ptr(), copied);
+            out.add(copied).write(0);
+        }
+        if copied < bus.len() {
+            return Err(INVALID);
+        }
+        Ok(())
+    })())
+}

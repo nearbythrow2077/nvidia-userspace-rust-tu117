@@ -28,6 +28,10 @@ def probe(path):
         if buf.raw[n:] != b"x" * (258 - n) + b"\0":
             raise SystemExit("Name extended past caller's buffer")
         result[f"name_{n}"] = buf.raw[:n].hex()
+    for n in (8,12,13,16,32):
+        buf = ct.create_string_buffer(b"x"*33)
+        status = cuda.cuDeviceGetPCIBusId(buf, n, 0)
+        result[f"pci_{n}"] = [status, buf.raw.hex()]
     for name in ("cuDeviceGetUuid", "cuDeviceGetUuid_v2"):
         uuid = ct.create_string_buffer(16)
         call(name, uuid, 0)

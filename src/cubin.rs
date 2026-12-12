@@ -94,30 +94,42 @@ impl<'a> Elf<'a> {
     }
 }
 
-/// Identify a single scalar SM75 kernel and validate its code and parameters.
-/// Reject multiple entries and executable relocations until linking is supported.
-pub fn single_entry(data: &[u8]) -> Result<&str> {
+/// Index the text sections of one SM75 image. Kernel dependencies and
+/// parameter records are validated separately for each selected entry.
+pub fn entries(data: &[u8]) -> Result<Vec<&str>> {
     let elf = Elf::parse(data)?;
-    let mut entry = None;
-    for header in elf.sections.as_chunks::<64>().0 {
+    let mut names = Vec::new();
+    for h in elf.sections.as_chunks::<64>().0 {
         let tail = elf
             .names
-            .get(word(header, 0)? as usize..)
+            .get(word(h, 0)? as usize..)
             .ok_or(Error::InvalidElf)?;
         let name = std::ffi::CStr::from_bytes_until_nul(tail).map_err(|_| Error::InvalidElf)?;
-        if matches!(word(header, 4)?, 4 | 9) && !name.to_bytes().starts_with(b".rel.debug") {
-            return Err(Error::Unsupported);
-        }
-        if let Some(symbol) = name.to_bytes().strip_prefix(b".text.") {
-            if entry.is_some() || symbol.is_empty() {
-                return Err(Error::Unsupported);
+        if let Some(name) = name.to_bytes().strip_prefix(b".text.") {
+            if name.is_empty() || word(h, 4)? != 1 || contents(data, h)?.is_empty() {
+                return Err(Error::InvalidElf);
             }
-            entry = Some(std::str::from_utf8(symbol).map_err(|_| Error::Unsupported)?);
+            names.push(std::str::from_utf8(name).map_err(|_| Error::Unsupported)?);
         }
     }
-    let entry = entry.ok_or(Error::MissingSection)?;
-    Kernel::parse(data, entry)?;
-    Ok(entry)
+    if names.is_empty() {
+        return Err(Error::MissingSection);
+    }
+    names.sort_unstable();
+    if names.windows(2).any(|pair| pair[0] == pair[1]) {
+        return Err(Error::InvalidElf);
+    }
+    Ok(names)
+}
+
+/// Preserve the original single-kernel probe's validation contract.
+pub fn single_entry(data: &[u8]) -> Result<&str> {
+    let names = entries(data)?;
+    if names.len() != 1 {
+        return Err(Error::Unsupported);
+    }
+    Kernel::parse(data, names[0])?;
+    Ok(names[0])
 }
 
 #[derive(Debug)]
@@ -141,6 +153,22 @@ impl<'a> Kernel<'a> {
             || index != info_target as usize
         {
             return Err(Error::InvalidElf);
+        }
+        // Reject linked code and auxiliary banks until the loader can
+        // place them. Other kernels in the same translation unit may use them.
+        for h in elf.sections.as_chunks::<64>().0 {
+            let target = word(h, 44)? as usize;
+            if target == index
+                && (matches!(word(h, 4)?, 4 | 9) || (word(h, 4)? == 8 && offset(h, 32)? != 0))
+            {
+                return Err(Error::Unsupported);
+            }
+        }
+        if !matches!(
+            elf.section(&format!(".nv.constant2.{entry}"), 1),
+            Err(Error::MissingSection)
+        ) {
+            return Err(Error::Unsupported);
         }
         let arguments = layout(info, bank.len())?;
         Ok(Self {
@@ -192,12 +220,13 @@ fn layout(mut info: &[u8], bank_size: usize) -> Result<Vec<Range<usize>>> {
             }
             (3, 0x19) if size.is_none() => size = Some(value),
             (4, 0x17) if len == 12 => {
-                // Only the scalar CBANK forms observed in the SM75 fixture.
-                let width = match word(payload, 8)? {
-                    0x11f000 => 4,
-                    0x21f000 => 8,
-                    _ => return Err(Error::Unsupported),
-                };
+                // SM75 EIATTR_KPARAM_INFO encodes the byte width above
+                // bit 17, including aggregate arguments such as uint3.
+                let format = word(payload, 8)?;
+                let width = (format >> 18) as usize;
+                if format & 0x3ffff != 0x1f000 || width == 0 {
+                    return Err(Error::Unsupported);
+                }
                 fields.push((half(payload, 4)?, half(payload, 6)?, width));
             }
             (_, 0x0a | 0x19 | 0x17) => return Err(Error::Metadata),

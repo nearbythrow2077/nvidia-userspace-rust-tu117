@@ -10,6 +10,7 @@ const VERSION_UNAVAILABLE: i32 = 2;
 fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
     let version = if version < 0 { 13020 } else { version };
     let (min, max, ptr) = match name {
+        b"cuDeviceGetPCIBusId" => (4010, 13020, device::cuDeviceGetPCIBusId as *mut c_void),
         b"cuStreamGetFlags"
         | b"cuStreamQuery"
         | b"cuStreamSynchronize"
