@@ -1,6 +1,6 @@
 //! Context-owned, SM75 modules. Keep the image for later launch.
 use super::*;
-use crate::{cubin, ptx};
+use crate::{cubin, ptx, tu117_push::compute::Grid};
 use std::ffi::{CStr, OsStr, c_char};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
@@ -18,8 +18,77 @@ pub(super) struct Module {
 
 struct Function {
     name: String,
-    resident: Option<Buffer>,
+    resident: Option<Resident>,
     dynamic_limit: Option<u32>,
+}
+
+/// Cached for one function and dropped on module unload or context teardown.
+/// No pointers into the input image or caller's argument array are retained.
+struct Resident {
+    buffer: Buffer,
+    template: Grid,
+    max_threads: u32,
+    arguments: Vec<std::ops::Range<usize>>,
+    bank: Vec<u8>,
+}
+
+impl Resident {
+    fn upload(
+        context: &Rc<Context>,
+        kernel: cubin::Kernel<'_>,
+        storage: &mut GlobalStorage,
+    ) -> Result<Self> {
+        if kernel
+            .argument_ranges()
+            .first()
+            .is_none_or(|r| r.start < 0x160)
+        {
+            return Err(UNSUPPORTED);
+        }
+        let program_bytes = u32::try_from(kernel.text.len()).map_err(|_| INVALID_IMAGE)?;
+        // Bank zero has a 64 KiB range. Leave 4 KiB mapped past the program.
+        let code = 65536 + kernel.constant2.len().next_multiple_of(256);
+        let mut buffer = context
+            .allocate_shared(MemoryKind::Device, code + kernel.text.len() + 4096)
+            .map_err(error)?;
+        if !kernel.constant2.is_empty() {
+            buffer.write(65536, kernel.constant2).map_err(error)?;
+        }
+        if let Some(globals) = &kernel.globals {
+            let address = global_address(context, storage, globals.data)?;
+            let mut program = kernel.text.to_vec();
+            globals
+                .relocate(&mut program, address)
+                .map_err(|_| INVALID_IMAGE)?;
+            buffer.write(code, &program).map_err(error)?;
+        } else {
+            buffer.write(code, kernel.text).map_err(error)?;
+        }
+        let max_threads = kernel.max_threads.unwrap_or(1024);
+        let registers = kernel.registers;
+        let shared_bytes = kernel.shared_bytes;
+        let constant2 = (!kernel.constant2.is_empty())
+            .then_some((buffer.gpu_address() + 65536, kernel.constant2.len() as u32));
+        let (bank, arguments) = kernel.into_parameters();
+        let template = Grid {
+            blocks: [1; 3],
+            threads: [1; 3],
+            registers,
+            shared_bytes,
+            program: buffer.gpu_address() + code as u64,
+            program_bytes,
+            constant: buffer.gpu_address(),
+            constant_bytes: bank.len() as u32,
+            constant2,
+        };
+        Ok(Self {
+            buffer,
+            template,
+            max_threads,
+            bank,
+            arguments,
+        })
+    }
 }
 
 impl Module {
@@ -253,7 +322,7 @@ pub unsafe extern "C" fn cuLaunchKernel(
     params: *const *const u8,
     extra: *const *const u8,
 ) -> i32 {
-    use crate::tu117_push::compute::{Grid, LOCAL_BYTES, SPAN_BYTES};
+    use crate::tu117_push::compute::{LOCAL_BYTES, SPAN_BYTES};
     current(|session| {
         session.streams.validate(stream)?;
         if !extra.is_null() {
@@ -263,85 +332,45 @@ pub unsafe extern "C" fn cuLaunchKernel(
             return Err(INVALID);
         }
         let (image, entry, storage) = lookup_function(&mut session.modules, function)?;
-        let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| INVALID_IMAGE)?;
+        if entry.resident.is_none() {
+            let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| INVALID_IMAGE)?;
+            entry.resident = Some(Resident::upload(&session.context, kernel, storage)?);
+        }
+        let resident = entry.resident.as_mut().ok_or(INVALID_HANDLE)?;
         let threads = bx
             .checked_mul(by)
             .and_then(|xy| xy.checked_mul(bz))
             .ok_or(INVALID)?;
-        if threads > kernel.max_threads.unwrap_or(1024) {
-            return Err(INVALID);
-        }
-        if shared > entry.dynamic_limit.unwrap_or(49152 - kernel.shared_bytes) {
-            return Err(INVALID);
-        }
-        let shared_bytes = shared + kernel.shared_bytes;
-        // The function limit can opt in to 64 KiB. The TU117 launch path
-        // is validated only up to 48 KiB (see the Xid 13 ledger entry).
-        if shared_bytes > 49152 {
-            return Err(UNSUPPORTED);
-        }
-        if kernel
-            .argument_ranges()
-            .first()
-            .is_none_or(|range| range.start < 0x160)
+        let static_bytes = resident.template.shared_bytes;
+        if threads > resident.max_threads
+            || shared > entry.dynamic_limit.unwrap_or(49152 - static_bytes)
         {
+            return Err(INVALID);
+        }
+        if shared + static_bytes > 49152 {
             return Err(UNSUPPORTED);
         }
-        let mut values = Vec::new();
-        for (index, range) in kernel.argument_ranges().iter().enumerate() {
-            // SAFETY: the launch ABI requires one readable pointer per parameter
-            // and the corresponding scalar storage described by the cubin.
+        let grid = Grid {
+            blocks: [gx, gy, gz],
+            threads: [bx, by, bz],
+            shared_bytes: static_bytes + shared,
+            ..resident.template
+        };
+        // All submissions are synchronous. Every argument and grid field
+        // is replaced before reusing the bank for a subsequent launch.
+        for (index, range) in resident.arguments.iter().enumerate() {
+            // SAFETY: kernelParams must supply one readable cell of the
+            // validated cubin width for each argument.
             let ptr = unsafe { params.add(index).read() };
             if ptr.is_null() {
                 return Err(INVALID);
             }
-            values.push(unsafe { std::slice::from_raw_parts(ptr, range.len()) });
+            let value = unsafe { std::slice::from_raw_parts(ptr, range.len()) };
+            resident.bank[range.clone()].copy_from_slice(value);
         }
-        let mut bank = kernel.constant0(&values).map_err(|_| INVALID)?;
-        let code_bytes = u32::try_from(kernel.text.len()).map_err(|_| INVALID_IMAGE)?;
-        let constant_bytes = u32::try_from(bank.len()).map_err(|_| INVALID_IMAGE)?;
-        if constant_bytes > 65536 {
-            return Err(UNSUPPORTED);
-        }
-        // Keep 4 KiB of additional mapped storage past the last instruction.
-        // Bank zero has its own 64 KiB range before the program.
-        let code = 65536 + kernel.constant2.len().next_multiple_of(256);
-        if entry.resident.is_none() {
-            let mut buffer = session
-                .context
-                .allocate_shared(MemoryKind::Device, code + kernel.text.len() + 4096)
-                .map_err(error)?;
-            if !kernel.constant2.is_empty() {
-                buffer.write(65536, kernel.constant2).map_err(error)?;
-            }
-            if let Some(globals) = &kernel.globals {
-                // All functions in one module address the same initialized data.
-                let address = global_address(&session.context, storage, globals.data)?;
-                let mut program = kernel.text.to_vec();
-                globals
-                    .relocate(&mut program, address)
-                    .map_err(|_| INVALID_IMAGE)?;
-                buffer.write(code, &program).map_err(error)?;
-            } else {
-                buffer.write(code, kernel.text).map_err(error)?;
-            }
-            entry.resident = Some(buffer);
-        }
-        let buffer = entry.resident.as_mut().ok_or(INVALID_HANDLE)?;
-        let grid = Grid {
-            blocks: [gx, gy, gz],
-            threads: [bx, by, bz],
-            registers: kernel.registers,
-            shared_bytes,
-            program: buffer.gpu_address() + code as u64,
-            program_bytes: code_bytes,
-            constant: buffer.gpu_address(),
-            constant_bytes,
-            constant2: (!kernel.constant2.is_empty())
-                .then_some((buffer.gpu_address() + 65536, kernel.constant2.len() as u32)),
-        };
-        grid.set_parameters(&mut bank).map_err(|_| INVALID)?;
-        buffer.write(0, &bank).map_err(error)?;
+        grid.set_parameters(&mut resident.bank)
+            .map_err(|_| INVALID)?;
+        resident.buffer.write(0, &resident.bank).map_err(error)?;
         if session.scratch.is_none() {
             session.scratch = Some(
                 session

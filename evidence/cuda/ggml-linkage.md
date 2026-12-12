@@ -163,3 +163,28 @@ pairs (SHA-256 Evidence ID
 For example 64, 72 and 76 registers gave 1024, 896 and 768 threads.
 The successful decode runs saw no GPU timeout or Xid. The separate
 [shared memory exception](compute.md) limits launches to 48 KiB.
+
+## Reusing parsed kernel metadata
+
+The driver now retains each function's validated launch layout and
+parameter storage with the uploaded code. It refreshes the grid,
+shared-memory size and every argument before each synchronous launch.
+The pointers passed to cuLaunchKernel are never retained. Module unload
+releases the cached buffers.
+
+Using the full-offload command above and the same binary and GGUF, the
+updated medians were as follows. Each row uses four runs per driver.
+All offload counts, stdout digests and decode lengths matched across
+drivers for each prompt. The 195-launch stress probe also matched
+all 50,700 bytes with varying grid sizes and argument values.
+
+| Report | Rust tokens/s | NVIDIA tokens/s |
+|---|---:|---:|
+| [Once upon a time, before](c5-live/stories-before-cache.json) | 217.70 | 1448.53 |
+| [Once upon a time, cached](c5-live/stories-optimized.json) | 422.13 | 1472.13 |
+| [The capital of France is, cached](c5-live/stories-optimized2.json) | 415.49 | 1429.85 |
+
+SHA-256 Evidence IDs in table order are
+`ev_805bbe4897e50227814982ba03bacd12e74871982e2fad21516dfb64d009377f`,
+`ev_1e71be00a9bb3c22aa2b63fe5395cccc6ccd983d51cff7e3f50aad2dc62d3583`
+and `ev_61aa8bbaf5e4e197692407ecb44c71aabb5ca6f3d4cb6ed99a24f459442253f6`.

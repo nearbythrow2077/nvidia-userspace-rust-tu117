@@ -357,6 +357,9 @@ impl<'a> Kernel<'a> {
             Err(Error::MissingSection) => &[][..],
             _ => return Err(Error::Unsupported),
         };
+        if bank.len() > 65536 {
+            return Err(Error::Unsupported);
+        }
         let (arguments, max_threads) = layout(info, bank.len())?;
         Ok(Self {
             text,
@@ -368,6 +371,12 @@ impl<'a> Kernel<'a> {
             bank,
             arguments,
         })
+    }
+
+    /// Consume metadata once when a module entry becomes resident.
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    pub(crate) fn into_parameters(self) -> (Vec<u8>, Vec<Range<usize>>) {
+        (self.bank.to_vec(), self.arguments)
     }
 
     pub fn argument_ranges(&self) -> &[Range<usize>] {
