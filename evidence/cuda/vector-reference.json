@@ -1,0 +1,9 @@
+{
+  "cubin_sha256": "908ef23f2b70b4391009bb3d14ec9258b5ed2357c7980ff8421e2a0285d5e626",
+  "runs": {
+    "vendor": {
+      "driver_sha256": "db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9",
+      "result_sha256": "ee494559b45af2642768316c83ce1dbadb6606bc0db69ca497d3ddb66db741a1"
+    }
+  }
+}
