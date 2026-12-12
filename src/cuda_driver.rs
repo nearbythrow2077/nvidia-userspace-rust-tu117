@@ -59,6 +59,14 @@ fn error(e: ContextError) -> i32 {
 
 impl Session {
     fn locate(&self, ptr: u64) -> Result<(&RefCell<Buffer>, usize)> {
+        for buffer in self.modules.values().filter_map(|m| m.globals.as_ref()) {
+            let global = buffer.borrow();
+            if let Some(offset) = ptr.checked_sub(global.gpu_address())
+                && offset < global.len_bytes() as u64
+            {
+                return Ok((buffer, offset as usize));
+            }
+        }
         let (&base, buffer) = self.device.range(..=ptr).next_back().ok_or(INVALID)?;
         Ok((buffer, (ptr - base) as usize))
     }
@@ -184,6 +192,9 @@ pub unsafe extern "C" fn cuMemAlloc_v2(out: *mut u64, bytes: usize) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn cuMemFree_v2(ptr: u64) -> i32 {
     current(|s| {
+        if ptr == 0 {
+            return Ok(());
+        }
         if s.vmm.contains(ptr) || s.host.values().any(|&base| base == ptr) {
             return Err(INVALID);
         }

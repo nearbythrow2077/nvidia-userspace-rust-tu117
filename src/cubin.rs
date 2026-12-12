@@ -77,7 +77,7 @@ impl<'a> Elf<'a> {
     }
 
     fn global_relocations(&self, rel: &[u8], text: &[u8]) -> Result<Globals<'a>> {
-        let (index, _, data) = self.section(".nv.global.init", 1)?;
+        let (index, data) = initialized_globals(self)?;
         let (_, _, symbols) = self.section(".symtab", 2)?;
         let records = contents(self.data, rel)?;
         if records.is_empty()
@@ -86,11 +86,6 @@ impl<'a> Elf<'a> {
             || !symbols.len().is_multiple_of(24)
         {
             return Err(Error::Metadata);
-        }
-        for h in self.sections.as_chunks::<64>().0 {
-            if matches!(word(h, 4)?, 4 | 9) && word(h, 44)? as usize == index {
-                return Err(Error::Unsupported);
-            }
         }
         let mut patches = std::collections::BTreeMap::new();
         let mut pairs = std::collections::BTreeMap::<usize, [usize; 2]>::new();
@@ -144,6 +139,45 @@ impl<'a> Elf<'a> {
     }
 }
 
+fn initialized_globals<'a>(elf: &Elf<'a>) -> Result<(usize, &'a [u8])> {
+    let (index, _, data) = elf.section(".nv.global.init", 1)?;
+    if data.is_empty() {
+        return Err(Error::Metadata);
+    }
+    for h in elf.sections.as_chunks::<64>().0 {
+        if matches!(word(h, 4)?, 4 | 9) && word(h, 44)? as usize == index {
+            return Err(Error::Unsupported);
+        }
+    }
+    Ok((index, data))
+}
+
+/// Find an initialized object and return the whole backing section and its subrange.
+pub fn global<'a>(image: &'a [u8], name: &[u8]) -> Result<(&'a [u8], Range<usize>)> {
+    let elf = Elf::parse(image)?;
+    let (index, data) = initialized_globals(&elf)?;
+    let (_, _, symbols) = elf.section(".symtab", 2)?;
+    let (_, _, strings) = elf.section(".strtab", 3)?;
+    if !symbols.len().is_multiple_of(24) {
+        return Err(Error::Metadata);
+    }
+    for symbol in symbols.as_chunks::<24>().0 {
+        if symbol[4] & 15 != 1 || half(symbol, 6)? != index {
+            continue;
+        }
+        let tail = strings
+            .get(word(symbol, 0)? as usize..)
+            .ok_or(Error::InvalidElf)?;
+        if tail.starts_with(name) && tail.get(name.len()) == Some(&0) {
+            let start = offset(symbol, 8)?;
+            let len = offset(symbol, 16)?;
+            region(data, start, len)?;
+            return Ok((data, start..start + len));
+        }
+    }
+    Err(Error::MissingSection)
+}
+
 /// Index the text sections of one SM75 image. Kernel dependencies and
 /// parameter records are validated separately for each selected entry.
 pub fn entries(data: &[u8]) -> Result<Vec<&str>> {
@@ -163,7 +197,8 @@ pub fn entries(data: &[u8]) -> Result<Vec<&str>> {
         }
     }
     if names.is_empty() {
-        return Err(Error::MissingSection);
+        // CUDA libraries can supply a data-only module.
+        initialized_globals(&elf)?;
     }
     names.sort_unstable();
     if names.windows(2).any(|pair| pair[0] == pair[1]) {
@@ -366,9 +401,55 @@ fn layout(mut info: &[u8], bank_size: usize) -> Result<(Vec<Range<usize>>, Optio
     Ok((ranges, max_threads))
 }
 
-/// Select the first uncompressed SM75 ELF in a CUDA 12 fatbinary payload.
-/// Skip PTX and other architectures, respecting record padding.
-pub fn sm75_image(mut records: &[u8]) -> Result<&[u8]> {
+/// Decode one raw LZ4 block using only previously produced bytes as history.
+fn unpack(input: &[u8], expected: usize) -> Result<Vec<u8>> {
+    fn length(input: &mut &[u8], nibble: u8) -> Result<usize> {
+        let mut n = usize::from(nibble);
+        if n == 15 {
+            loop {
+                let extra = input.split_off_first().ok_or(Error::InvalidElf)?;
+                n = n
+                    .checked_add(usize::from(*extra))
+                    .ok_or(Error::InvalidElf)?;
+                if *extra != 255 {
+                    break;
+                }
+            }
+        }
+        Ok(n)
+    }
+    if expected == 0 || expected > 256 * 1024 * 1024 {
+        return Err(Error::Unsupported);
+    }
+    let mut out = Vec::new();
+    let mut rest = input;
+    while let Some(&token) = rest.split_off_first() {
+        let n = length(&mut rest, token >> 4)?;
+        if n > expected - out.len() {
+            return Err(Error::InvalidElf);
+        }
+        out.extend_from_slice(rest.split_off(..n).ok_or(Error::InvalidElf)?);
+        if rest.is_empty() {
+            break;
+        }
+        let distance = half(rest, 0)?;
+        rest = &rest[2..];
+        let count = length(&mut rest, token & 15)? + 4;
+        if distance == 0 || distance > out.len() || count > expected - out.len() {
+            return Err(Error::InvalidElf);
+        }
+        for _ in 0..count {
+            out.push(out[out.len() - distance]);
+        }
+    }
+    if out.len() != expected {
+        return Err(Error::InvalidElf);
+    }
+    Ok(out)
+}
+
+/// Select the SM75 ELF from a CUDA 12 fatbinary, skipping PTX and other targets.
+pub fn sm75_image(mut records: &[u8]) -> Result<Vec<u8>> {
     while !records.is_empty() {
         let kind = half(records, 0)?;
         let header = word(records, 4)? as usize;
@@ -378,7 +459,15 @@ pub fn sm75_image(mut records: &[u8]) -> Result<&[u8]> {
         }
         let body = region(records, header, padded)?;
         if kind == 2 && word(records, 28)? == 75 && body.starts_with(b"\x7fELF") {
-            return Ok(body);
+            return Ok(body.to_vec());
+        }
+        if kind == 2 && header >= 64 && word(records, 28)? == 75 && word(records, 40)? & 0x2000 != 0
+        {
+            let stored = word(records, 16)? as usize;
+            let expanded = offset(records, 56)?;
+            let image = unpack(region(body, 0, stored)?, expanded)?;
+            Elf::parse(&image)?;
+            return Ok(image);
         }
         records = &records[header + padded..];
     }
@@ -405,6 +494,60 @@ mod tests {
     }
 
     #[test]
+    fn compressed_history() {
+        let example = [0x22, b'a', b'b', 2, 0, 0x50, 1, 2, 3, 4, 5];
+        assert_eq!(
+            unpack(&example, 13).unwrap(),
+            b"abababab\x01\x02\x03\x04\x05"
+        );
+        for n in 0..example.len() {
+            assert!(unpack(&example[..n], 13).is_err());
+        }
+        assert!(unpack(&[0, 0, 0], 4).is_err());
+        assert!(unpack(&[0, 1, 0], 4).is_err());
+        assert!(unpack(&example, 7).is_err());
+        assert!(unpack(&[0xf0, 255], 4096).is_err());
+    }
+
+    #[test]
+    #[ignore = "requires the installed CUDA 12.0 ptxas"]
+    fn compressed_data_only_module() {
+        let image = crate::ptx::assemble_sm75(
+            std::path::Path::new("/usr/bin/ptxas"),
+            ".version 7.5\n.target sm_75\n.address_size 64\n.visible .global .align 4 .u32 bias[4] = {11,7,13,23};\n",
+            3,
+        ).unwrap();
+        // A single long literal run exercises the raw block length extension.
+        let mut record = vec![0; 64];
+        record[0] = 2;
+        record[4] = 64;
+        record[28] = 75;
+        record[41] = 0x20;
+        record[56..64].copy_from_slice(&(image.len() as u64).to_le_bytes());
+        record.push(0xf0);
+        let extra = image.len() - 15;
+        record.extend(std::iter::repeat_n(255, extra / 255));
+        record.push((extra % 255) as u8);
+        record.extend_from_slice(&image);
+        let stored = record.len() - 64;
+        let padded = stored.next_multiple_of(8);
+        record[16..20].copy_from_slice(&(stored as u32).to_le_bytes());
+        record[8..16].copy_from_slice(&(padded as u64).to_le_bytes());
+        record.resize(64 + padded, 0);
+        let decoded = sm75_image(&record).unwrap();
+        assert_eq!(decoded, image);
+        assert!(entries(&decoded).unwrap().is_empty());
+        assert_eq!(global(&decoded, b"bia"), Err(Error::MissingSection));
+        let (data, range) = global(&decoded, b"bias").unwrap();
+        assert_eq!(
+            &data[range],
+            [11u32, 7, 13, 23].map(u32::to_le_bytes).concat()
+        );
+        record[16..20].fill(0xff);
+        assert!(sm75_image(&record).is_err());
+    }
+
+    #[test]
     fn fatbin_records() {
         let mut data = [0u8; 80];
         for (i, arch) in [(0, 70), (40, 75)] {
@@ -414,7 +557,7 @@ mod tests {
             data[i + 28] = arch;
             data[i + 32..i + 36].copy_from_slice(b"\x7fELF");
         }
-        assert_eq!(sm75_image(&data), Ok(&data[72..]));
+        assert_eq!(sm75_image(&data), Ok(data[72..].to_vec()));
         for i in 0..data.len() {
             assert!(sm75_image(&data[..i]).is_err());
         }

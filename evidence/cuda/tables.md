@@ -40,7 +40,7 @@ The digest unit test includes three RFC vectors.
   requests 12000, 12001 and 12002.
 * cuLibraryLoadData received a version 1 wrapper (0x466243b1), zero JIT
   options and CU_LIBRARY_BINARY_IS_PRESERVED. Within its 0xba55ed50
-  container the driver selects the uncompressed SM75 ELF. The module
+  container the driver selects an SM75 ELF, with optional raw LZ4 compression. The module
   is associated with the current context. Multi-context propagation,
   linking, general JIT options and other container variants remain open.
 
@@ -75,7 +75,31 @@ All 20 integers matched the CPU calculation and the vendor child. The
 The upper bits of the observed KPARAM_INFO word give the argument byte
 count after shifting by 18. The low 18 bits must match 0x1f000.
 Text, constant bank and parameter metadata are now checked per entry.
-The loader rejects selected kernels needing executable relocations,
-auxiliary constant bank 2 or nonempty static shared storage. The driver's
+The [launch tests](compute.md) cover paired UMOV relocations, bank 2
+and combined static and dynamic shared memory up to 48 KiB. The driver's
 PCI bus query also matched the vendor for capacities 8, 12, 13, 16 and 32,
 including truncation status and untouched bytes.
+
+## cuBLAS 12 startup and module globals
+
+After 888 successful CUDA0 cases the full test process aborted during
+cuBLAS initialization. A standalone vendor trace showed cuMemFree(0)
+succeeded with the context current, then cuLibraryLoadData selected a
+data-only module in libcublasLt.so.12. Its SM75 record has a 64-byte
+header, flags 0x2011 and 374 compressed bytes before alignment padding.
+The Rust decoder and system LZ4 library agreed on all 1032 ELF bytes,
+SHA-256 Evidence ID
+`ev_6f05759a311721a468770f1d933ef11fe89b5876f464506fee4c28c1ebb9b0f7`.
+The 112-byte deviceConstants object occupies .nv.global.init. Rust
+resolves its name through .symtab and .strtab. The allocation belongs
+to the module and is shared between kernel relocations and symbol
+queries. Uninitialized storage and relocations into data remain open.
+
+The expanded [runtime comparison](../../validation/verify_cuda_runtime.py)
+passed cuBLAS create/destroy, SHA-256 Evidence ID
+`ev_94c7c8e22875b9d66c7f1974fa6322f4b551de0b58e9cc6583f714659476dd1d`.
+The globals sample checks cudaGetSymbolSize, cudaGetSymbolAddress and
+direct reads after kernel writes. Its output still matches the
+[global relocation report](compute.md). Both tests ran in isolated
+children with driver-open tracing. A separate SGEMM probe reached
+cuBLAS status 15 after initialization, before any multiply launch.

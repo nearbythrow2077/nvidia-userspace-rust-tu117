@@ -27,8 +27,8 @@ could call the same addresses. The hits do not establish call signatures
 or semantics. Trace caller arguments and output changes next.
 
 The runtime made 383 cuGetProcAddress_v2 requests across 317 distinct names.
-Replaying the requests against the native resolver produced 58 matching
-function signatures, 311 missing names and 14 unavailable variants.
+Replaying the requests against the native resolver produced 59 matching
+function signatures, 310 missing names and 14 unavailable variants.
 These counts include repeated names with distinct flags or versions.
 The [native runtime tests](tables.md) now pass vectorAdd and matrixMul.
 The optional bridge still delegates procedure and table lookups to NVIDIA.

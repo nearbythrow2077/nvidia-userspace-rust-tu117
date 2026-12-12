@@ -10,6 +10,7 @@ const VERSION_UNAVAILABLE: i32 = 2;
 fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
     let version = if version < 0 { 13020 } else { version };
     let (min, max, ptr) = match name {
+        b"cuModuleGetGlobal" => (3020, 13020, module::cuModuleGetGlobal_v2 as *mut c_void),
         b"cuFuncSetAttribute" => (9000, 13020, module::cuFuncSetAttribute as *mut c_void),
         b"cuMemGetAllocationGranularity" => (
             10020,

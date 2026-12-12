@@ -8,9 +8,11 @@ use std::path::Path;
 const INVALID_IMAGE: i32 = 200;
 const INVALID_HANDLE: i32 = 400;
 
+type GlobalStorage = Option<RefCell<Buffer>>;
+
 pub(super) struct Module {
     image: Vec<u8>,
-    globals: Option<Buffer>,
+    pub(super) globals: GlobalStorage,
     functions: BTreeMap<usize, Function>,
 }
 
@@ -122,10 +124,58 @@ pub unsafe extern "C" fn cuModuleGetFunction(
     })
 }
 
+fn global_address(context: &Rc<Context>, storage: &mut GlobalStorage, data: &[u8]) -> Result<u64> {
+    if storage.is_none() {
+        let mut allocation = context
+            .allocate_shared(MemoryKind::Device, data.len())
+            .map_err(error)?;
+        allocation.write(0, data).map_err(error)?;
+        *storage = Some(RefCell::new(allocation));
+    }
+    Ok(storage
+        .as_ref()
+        .ok_or(INVALID_IMAGE)?
+        .borrow()
+        .gpu_address())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cuModuleGetGlobal_v2(
+    ptr: *mut u64,
+    size: *mut usize,
+    handle: *mut c_void,
+    name: *const c_char,
+) -> i32 {
+    current(|s| {
+        if name.is_null() {
+            return Err(INVALID);
+        }
+        let module = s
+            .modules
+            .get_mut(&(handle as usize))
+            .ok_or(INVALID_HANDLE)?;
+        // SAFETY: CUDA callers provide a NUL-terminated name.
+        let name = unsafe { CStr::from_ptr(name) }.to_bytes();
+        let (data, range) = cubin::global(&module.image, name).map_err(|e| match e {
+            cubin::Error::MissingSection => 500,
+            _ => UNSUPPORTED,
+        })?;
+        let address = global_address(&s.context, &mut module.globals, data)?;
+        // SAFETY: optional output slots are writable when present.
+        if !ptr.is_null() {
+            unsafe { ptr.write(address + range.start as u64) };
+        }
+        if !size.is_null() {
+            unsafe { size.write(range.len()) };
+        }
+        Ok(())
+    })
+}
+
 fn lookup_function(
     modules: &mut BTreeMap<usize, Module>,
     function: *mut c_void,
-) -> Result<(&[u8], &mut Function, &mut Option<Buffer>)> {
+) -> Result<(&[u8], &mut Function, &mut GlobalStorage)> {
     modules
         .values_mut()
         .find_map(|m| {
@@ -272,15 +322,7 @@ pub unsafe extern "C" fn cuLaunchKernel(
             }
             if let Some(globals) = &kernel.globals {
                 // All functions in one module address the same initialized data.
-                if storage.is_none() {
-                    let mut allocation = session
-                        .context
-                        .allocate_shared(MemoryKind::Device, globals.data.len())
-                        .map_err(error)?;
-                    allocation.write(0, globals.data).map_err(error)?;
-                    *storage = Some(allocation);
-                }
-                let address = storage.as_ref().ok_or(INVALID_IMAGE)?.gpu_address();
+                let address = global_address(&session.context, storage, globals.data)?;
                 let mut program = kernel.text.to_vec();
                 globals
                     .relocate(&mut program, address)
@@ -367,9 +409,7 @@ unsafe fn wrapped_image(code: *const u8) -> Result<Vec<u8>> {
     // SAFETY: the CUDA loader contract requires a complete input through
     // header + declared size. The selected ELF is copied before return.
     let payload = unsafe { std::slice::from_raw_parts(data.add(16), size as usize) };
-    cubin::sm75_image(payload)
-        .map(<[u8]>::to_vec)
-        .map_err(|_| UNSUPPORTED)
+    cubin::sm75_image(payload).map_err(|_| UNSUPPORTED)
 }
 
 #[unsafe(no_mangle)]

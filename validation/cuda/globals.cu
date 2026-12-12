@@ -26,6 +26,11 @@ int main() {
     int *device, result[32];
     const int initial[4] = {11, 7, 13, 23};
     CHECK(cudaSetDevice(0));
+    void *address = nullptr;
+    size_t bytes = 0;
+    CHECK(cudaGetSymbolSize(&bytes, table));
+    CHECK(cudaGetSymbolAddress(&address, table));
+    if (!address || bytes != sizeof(initial)) return 1;
     CHECK(cudaMalloc(&device, sizeof(result)));
     for (int step = 0; step < 3; ++step) {
         if (step) {
@@ -35,6 +40,11 @@ int main() {
         lookup<<<1, 32>>>(device);
         CHECK(cudaGetLastError());
         CHECK(cudaMemcpy(result, device, sizeof(result), cudaMemcpyDeviceToHost));
+        int current[4];
+        CHECK(cudaMemcpy(current, address, bytes, cudaMemcpyDeviceToHost));
+        for (int i = 0; i < 4; ++i) {
+            if (current[i] != initial[i] + 5 * step) return 1;
+        }
         for (int i = 0; i < 32; ++i) {
             if (result[i] != initial[i % 4] + 5 * step) return 1;
             std::printf("%d\n", result[i]);
