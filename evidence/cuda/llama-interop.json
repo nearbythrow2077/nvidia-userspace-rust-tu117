@@ -1,0 +1,33 @@
+{
+  "model": "MiMo-V2.6-Distill-Qwen-9B-IQ2_M.gguf",
+  "model_sha256": "d5f703d1bf31c2d790a20e14df1e5a118b74cbf28995f60ebf734c32e2046d82",
+  "llama_simple_sha256": "99d5709a94ef68419bec583b3c5f75b434316a13125a4e930873f10296164d2a",
+  "requested_layers": 12,
+  "driver_sha256": {
+    "vendor": "db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9",
+    "cuda-interop": "a35ac44be3dd44127cce69fab1ecb75ece68bc2e48bc63614a130e03729e4ca0"
+  },
+  "offloaded": 12,
+  "total": 33,
+  "buffer_mib": 1370.75,
+  "decode_runs": 15,
+  "output_sha256": "4671fd378219c8838bca2bddec54d47e8549ff944545ae616d5a5ca0431690b9",
+  "decode_tokens_per_second": {
+    "vendor": [
+      6.03,
+      6.03,
+      5.85,
+      6.0
+    ],
+    "cuda-interop": [
+      6.01,
+      5.98,
+      5.82,
+      5.96
+    ]
+  },
+  "medians": {
+    "vendor": 6.015000000000001,
+    "cuda-interop": 5.970000000000001
+  }
+}

@@ -236,7 +236,10 @@ writes a separate `target/cuda-interop/libcuda.so.1`. It opens the absolute
 595.112.07 vendor path to avoid looking up its own SONAME. The loader test
 checks that a procedure returned through this bridge belongs to the vendor
 library. Work reached through procedure or table lookup is vendor execution.
-See [the ggml-cuda linkage check](evidence/cuda/ggml-linkage.md).
+The [forwarded ggml-cuda tests](evidence/cuda/ggml-linkage.md) passed
+23,771 supported CUDA0 cases and matched vendor text generation with
+12 layers offloaded. The native build still lacks nine direct imports
+for this backend, private runtime tables and kernel launch.
 
 
 The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds
