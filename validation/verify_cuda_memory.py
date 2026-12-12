@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare CPU-mapped RM buffers with vendor CUDA copies, starting at one byte."""
+"""Compare CPU mappings or native engine copies against CUDA, starting at one byte."""
 import argparse
 from collections import Counter
 import json
@@ -50,21 +50,26 @@ def counts(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--outdir", required=True, type=Path)
+    parser.add_argument("--copy", action="store_true", help="Exercise C2 GPU copies and GPFIFO wraparound")
     args = parser.parse_args()
+    example = "tu117_copy" if args.copy else "tu117_memory"
     out = args.outdir.resolve()
     out.mkdir()
     vendor = out / "vendor"
-    subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "validation/cuda_memory_oracle.c",
+    defines = ["-DTEST_COPY"] if args.copy else []
+    subprocess.run(["cc", *defines, "-Wall", "-Wextra", "-Werror", "validation/cuda_memory_oracle.c",
                     ORACLE, "-o", vendor], cwd=ROOT, check=True)
     subprocess.run(["cargo", "build", "--release", "--locked", "--offline",
-                    "--example", "tu117_memory"], cwd=ROOT, check=True)
-    native = ROOT / "target/release/examples/tu117_memory"
+                    "--example", example], cwd=ROOT, check=True)
+    native = ROOT / "target/release/examples" / example
     env = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "LD_PRELOAD")}
     loaded = re.search(r"libcuda\.so\.1 => (\S+)", checked(["ldd", vendor], env=env).decode())
     if not loaded or Path(loaded[1]).resolve() != ORACLE:
         raise SystemExit("Unexpected vendor libcuda")
     rng = random.Random(117)
-    for label, sizes in [("tiny", [1]), ("stress", [31, 4095, 4096, 4097, 65535, 65536, 65537, 131072] * 16)]:
+    stress = ([1, 3, 31, 4095, 4096, 4097, 65535, 65536] * 33 if args.copy else
+              [31, 4095, 4096, 4097, 65535, 65536, 65537, 131072] * 16)
+    for label, sizes in [("tiny", [1]), ("stress", stress)]:
         data = rng.randbytes(sum(sizes))
         traces = {}
         for name, program in [("vendor", vendor), ("rust", native)]:
@@ -79,7 +84,7 @@ def main():
                 raise SystemExit(f"No NVIDIA ioctls decoded in {trace}")
         diff = {op: [traces[name][op] for name in ("vendor", "rust")]
                 for op in sorted(traces["vendor"].keys() | traces["rust"].keys())}
-        report = dict(cases=len(sizes), bytes=len(data), columns=["vendor", "rust"], ioctl_counts=diff)
+        report = dict(example=example, cases=len(sizes), bytes=len(data), columns=["vendor", "rust"], ioctl_counts=diff)
         (out / f"{label}.json").write_text(json.dumps(report, indent=2) + "\n")
         print(f"{label} passed ({len(sizes)} cases)")
 

@@ -167,6 +167,15 @@ impl RmClient {
         )
     }
     pub(crate) fn alloc<T>(&mut self, parent: u32, class: u32, params: &mut T) -> Result<u32, i32> {
+        self.alloc_raw(parent, class, std::ptr::from_mut(params) as usize as u64)
+    }
+
+    pub(crate) fn alloc_usermode(&mut self, subdevice: u32) -> Result<u32, i32> {
+        // Turing USERMODE_A takes no allocation parameters.
+        self.alloc_raw(subdevice, 0xc461, 0)
+    }
+
+    fn alloc_raw(&mut self, parent: u32, class: u32, params: u64) -> Result<u32, i32> {
         let object = self.next_object;
         self.next_object = object.checked_add(1).ok_or(999)?;
         // Observed legacy NVML passes paramsSize0; the driver uses class layout.
@@ -175,7 +184,7 @@ impl RmClient {
             parent,
             new: object,
             class,
-            params: std::ptr::from_mut(params) as usize as u64,
+            params,
             ..Alloc::default()
         };
         invoke(&self.control, 43, &mut block)?;

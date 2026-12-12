@@ -1,0 +1,16 @@
+nr=43 object=0x5c000003 op=0xc461 in= out=
+nr=43 object=0x5c000019 op=0xc5c0 in=00000000 out=00000000
+nr=42 object=0x5c000019 op=0x906f0101 in=1a00005c000000000000000000000000 out=1a00005cc0c50000c0c5000001000000
+nr=43 object=0x5c000019 op=0xc5b5 in=00000000 out=00000000
+nr=42 object=0x5c000019 op=0x906f0101 in=1b00005c000000000000000000000000 out=1b00005cb5c50000b5c500000a000000
+nr=42 object=0x5c000019 op=0xc36f0108 in=00000000 out=0a000000
+nr=42 object=0x5c000012 op=0xa06c0101 in=010000 out=010000
+200200000-200400000 rw-s 00000000 00:07 2460                             /dev/nvidia0
+7842e2aaf000-7842e2abf000 -w-s 00000000 00:07 2460                       /dev/nvidia0
+Thread 1 "oracle" hit Hardware access (read/write) watchpoint 2: -location *(unsigned int *)0x20020208c
+=> 0x7842dd616a31:	sfence
+=> 0x7842dd616a8e:	mov    %edx,(%rax)
+rax            0x7842e2aaf090      132228666028176
+edx            0xa                 10
+=> 0x7842dd616a90:	sfence
+[Inferior 1 (process 47277) exited normally]

@@ -205,6 +205,13 @@ registers an external GPU mapping with UVM. The one-byte and 128-pair C1 mapping
 See [the memory evidence and guarded test command](evidence/cuda/memory.md).
 These Rust buffers do not expose CUDA memory ABI symbols.
 
+### Native synchronous copies
+
+`Context::create_for_copy(0)` schedules a TU117 channel. Its `copy_queue()`
+supports bounded byte fills and copies between allocations in that context.
+The native path passed the [C2 copy and ring-wrap test](evidence/cuda/push.md)
+without loading libcuda. This Rust API is separate from the Driver API exports.
+
 ## CUDA export status
 
 `tools/build_cuda.sh` builds a separate **metadata-only** Driver API target
