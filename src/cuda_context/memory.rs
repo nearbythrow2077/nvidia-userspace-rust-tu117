@@ -109,7 +109,15 @@ impl std::ops::Deref for ContextRef<'_> {
     }
 }
 
-/// A CPU-visible RM buffer with a context-local GPU mapping. A borrow
+#[derive(PartialEq)]
+enum Placement {
+    CpuAndGpu,
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    GpuOnly,
+    Physical,
+}
+
+/// An RM buffer with optional CPU and GPU mappings. A borrow
 /// or a shared owner keeps the context alive until the allocation drops.
 pub struct Allocation<'a> {
     pub(super) context: ContextRef<'a>,
@@ -131,7 +139,12 @@ impl Context {
     /// Map one allocation into both address spaces. Device allocations
     /// consume BAR1 while mapped. Intended for small, idle-context probes.
     pub fn allocate(&self, kind: MemoryKind, bytes: usize) -> Result<Allocation<'_>> {
-        Self::allocate_in(ContextRef::Borrowed(self), kind, bytes, true)
+        Self::allocate_in(
+            ContextRef::Borrowed(self),
+            kind,
+            bytes,
+            Placement::CpuAndGpu,
+        )
     }
 
     /// For handle registries which retain allocations across API calls.
@@ -140,7 +153,24 @@ impl Context {
         kind: MemoryKind,
         bytes: usize,
     ) -> Result<Allocation<'static>> {
-        Self::allocate_in(ContextRef::Shared(Rc::clone(self)), kind, bytes, true)
+        Self::allocate_in(
+            ContextRef::Shared(Rc::clone(self)),
+            kind,
+            bytes,
+            Placement::CpuAndGpu,
+        )
+    }
+
+    /// CUDA device pointers are accessed by GPU engines. Skip the host
+    /// aperture so ordinary device allocations are limited by VRAM, not BAR1.
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    pub(crate) fn device_buffer(self: &Rc<Self>, bytes: usize) -> Result<Allocation<'static>> {
+        Self::allocate_in(
+            ContextRef::Shared(Rc::clone(self)),
+            MemoryKind::Device,
+            bytes,
+            Placement::GpuOnly,
+        )
     }
 
     /// Allocate a device backing without assigning a GPU address yet.
@@ -150,7 +180,7 @@ impl Context {
             ContextRef::Shared(Rc::clone(self)),
             MemoryKind::Device,
             bytes,
-            false,
+            Placement::Physical,
         )
     }
 
@@ -158,9 +188,9 @@ impl Context {
         context: ContextRef<'_>,
         kind: MemoryKind,
         bytes: usize,
-        placed: bool,
+        placement: Placement,
     ) -> Result<Allocation<'_>> {
-        let (base, size) = if placed {
+        let (base, size) = if placement != Placement::Physical {
             context.ranges.borrow_mut().reserve(bytes)?
         } else {
             if bytes == 0 || !bytes.is_multiple_of(ALIGN) {
@@ -189,14 +219,16 @@ impl Context {
         if params.address(64) < size as u64 {
             return Err(ContextError::InvalidSize);
         }
-        allocation.cpu = Some(cpu_map(
-            &rm,
-            owner,
-            handle,
-            size,
-            super::MapKind::Memory(kind),
-        )?);
-        if !placed {
+        if placement == Placement::CpuAndGpu {
+            allocation.cpu = Some(cpu_map(
+                &rm,
+                owner,
+                handle,
+                size,
+                super::MapKind::Memory(kind),
+            )?);
+        }
+        if placement == Placement::Physical {
             drop(rm);
             return Ok(allocation);
         }
@@ -260,9 +292,11 @@ impl Allocation<'_> {
         Ok(())
     }
 
-    /// Raw CPU mapping, valid only until the owning allocation is freed.
+    /// Raw CPU mapping, null for GPU-only storage. Valid until free.
     pub fn cpu_address(&self) -> *mut std::ffi::c_void {
-        self.cpu.as_ref().unwrap().ptr.as_ptr()
+        self.cpu
+            .as_ref()
+            .map_or(std::ptr::null_mut(), |m| m.ptr.as_ptr())
     }
 
     pub fn len_bytes(&self) -> usize {
@@ -283,7 +317,13 @@ impl Allocation<'_> {
     /// CPU writes only. Does not enqueue a CUDA copy.
     pub fn write(&mut self, offset: usize, data: &[u8]) -> Result<()> {
         self.check(offset, data.len())?;
-        let ptr = self.cpu.as_ref().unwrap().ptr.cast::<u8>().as_ptr();
+        let ptr = self
+            .cpu
+            .as_ref()
+            .ok_or(ContextError::InvalidContext)?
+            .ptr
+            .cast::<u8>()
+            .as_ptr();
         for (i, &byte) in data.iter().enumerate() {
             // SAFETY: the checked region lies in the live writable mapping.
             unsafe { ptr.add(offset + i).write_volatile(byte) };
@@ -294,7 +334,13 @@ impl Allocation<'_> {
     /// CPU reads only. No implicit device synchronization.
     pub fn read(&self, offset: usize, data: &mut [u8]) -> Result<()> {
         self.check(offset, data.len())?;
-        let ptr = self.cpu.as_ref().unwrap().ptr.cast::<u8>().as_ptr();
+        let ptr = self
+            .cpu
+            .as_ref()
+            .ok_or(ContextError::InvalidContext)?
+            .ptr
+            .cast::<u8>()
+            .as_ptr();
         for (i, byte) in data.iter_mut().enumerate() {
             // SAFETY: the checked region lies in the live readable mapping.
             *byte = unsafe { ptr.add(offset + i).read_volatile() };
@@ -310,7 +356,13 @@ impl Allocation<'_> {
         if !offset.is_multiple_of(4) {
             return Err(ContextError::Unaligned);
         }
-        let base = self.cpu.as_ref().unwrap().ptr.cast::<u8>().as_ptr();
+        let base = self
+            .cpu
+            .as_ref()
+            .ok_or(ContextError::InvalidContext)?
+            .ptr
+            .cast::<u8>()
+            .as_ptr();
         let start = Instant::now();
         loop {
             // SAFETY: mmap is page aligned and the checked offset addresses a

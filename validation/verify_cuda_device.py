@@ -130,7 +130,7 @@ def main():
         a, b = map(json.loads, results)
         raise SystemExit(f"Device probe differed in {[key for key in a if a[key] != b[key]]}")
     print("Device metadata matched", hashlib.sha256(results[0]).hexdigest())
-    for name, library in [("properties", "-lcudart"), ("streams", ORACLE), ("vmm", ORACLE)]:
+    for name, library in [("properties", "-lcudart"), ("streams", ORACLE), ("vmm", ORACLE), ("large", ORACLE)]:
         probe_binary = ROOT / "target/cuda" / name
         subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", f"validation/cuda/{name}.c",
                         library, "-o", probe_binary], cwd=ROOT, check=True)

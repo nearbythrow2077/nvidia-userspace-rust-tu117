@@ -346,10 +346,7 @@ pub unsafe extern "C" fn cuLaunchKernel(
             session.scratch = Some(
                 session
                     .context
-                    .allocate_shared(
-                        MemoryKind::Device,
-                        (SPAN_BYTES + LOCAL_BYTES + 256) as usize,
-                    )
+                    .device_buffer((SPAN_BYTES + LOCAL_BYTES + 256) as usize)
                     .map_err(error)?,
             );
         }
