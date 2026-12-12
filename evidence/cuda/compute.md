@@ -56,6 +56,29 @@ The Rust driver retains code and bank zero per module. The session holds
 span overflow and local memory backing, plus a mapped QMD destination.
 Launch uses the inline C5C0 command and waits for both the descriptor's
 one-word release and the trailing report semaphore. Both waits are bounded
-and a timeout poisons the channel. Only synchronous default-stream launches
-with kernelParams, no dynamic shared memory and simple single-entry SM75
-images have been exercised. This does not establish arbitrary cubin support.
+and a timeout poisons the channel.
+
+## Shared memory
+
+Repeating the vector trace with a 32-thread block and an extern shared
+array gave these QMD v2.3 fields. The low 18 bits of word 17 give the
+combined shared size in bytes, rounded up to 256. Words 17 and 20 select
+the SM shared-memory configuration. The driver uses the observed
+32-thread threshold for all blocks. This is a conservative choice of
+carveout, with no claim of tuning for other block sizes.
+
+| Requested bytes | Word 17 | Word 20 bits 17–21 |
+|---:|---|---:|
+| 128 | 22240100 | 9 |
+| 257 | 22240200 | 9 |
+| 1536 static | 22240600 | 9 |
+| 2048 | 22240800 | 9 |
+| 2049 | 22440900 | 17 |
+| 49152 | 2244c000 | 17 |
+
+The [shared runtime fixture](../../validation/cuda/shared.cu) combines
+1536 static bytes with 128, 513 and 47616 dynamic bytes. Both drivers
+returned 1536 and 47616 for function attributes 1 and 8. Threads read
+other lanes' data after a barrier. All 96 results matched, SHA-256
+Evidence ID `ev_dfbb688f97654f5feaa0c4d7296953f8e71d8dbeee683c03900f59ad087172ab`.
+Run `python3 validation/verify_cuda_runtime.py` to repeat. No hang or Xid.

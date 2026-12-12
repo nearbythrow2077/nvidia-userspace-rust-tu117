@@ -102,3 +102,21 @@ host when enabled. The wider ADD filter reached a quantized matrix-vector
 kernel with 1536 bytes of static shared memory. The first Stories15M
 decode needed 128 dynamic shared bytes for RMS normalization. Both
 requests were rejected before submission. No GPU hang was observed.
+
+## Native one-layer decode
+
+With [shared memory](compute.md), unmodified llama-simple ran
+[Stories15M Q4_0](https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories15M-q4_0.gguf)
+with 1/7 layers offloaded and a 9.34 MiB CUDA0 model buffer.
+The [report](c5-live/stories-one.json) has SHA-256 Evidence ID
+`ev_f6e90b542c1791ede3028d18bb01d52ba39e9233ab97ecef5c238eb0a45ac1f7`.
+Four runs per driver matched stdout and offload counts. Median decode
+was 1081 tokens/s through Rust and 2060 through NVIDIA, including CPU work.
+Graph capture was disabled for both. Loader logs showed only the requested
+libcuda in each process. No crash, timeout or hang during these eight runs.
+
+```sh
+GGML_CUDA_DISABLE_GRAPHS=1 GGML_NO_BACKTRACE=1 \
+python3 validation/verify_cuda_llama.py --bin-dir "$HOME/Projects/llama.cpp/build/bin" \
+    --model target/ref/stories15M-q4_0.gguf --layers 1 --outdir "target/story-$(date +%s)"
+```

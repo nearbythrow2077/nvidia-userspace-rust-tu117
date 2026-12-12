@@ -22,10 +22,11 @@ def main():
     subprocess.run(["tools/build_cuda.sh", *flags], cwd=ROOT, check=True)
     out = ROOT / "target" / build
     samples = []
-    for name, options in [("vectorAdd", []), ("matrixMul", ["-DMATRIX_MUL"]), ("aggregate", [])]:
+    for name, options in [("vectorAdd", []), ("matrixMul", ["-DMATRIX_MUL"]), ("aggregate", []), ("shared", [])]:
         binary = out / name
+        source = name if name in ("aggregate", "shared") else "runtime"
         subprocess.run(["nvcc", "-ccbin", args.host_compiler, "--cudart", "shared",
-                        "-arch=sm_75", *options, "validation/cuda/aggregate.cu" if name == "aggregate" else "validation/cuda/runtime.cu",
+                        "-arch=sm_75", *options, f"validation/cuda/{source}.cu",
                         "-o", binary], cwd=ROOT, check=True)
         if b"libcudart.so." not in checked(["readelf", "-d", binary]):
             raise SystemExit(f"{name} lacks a dynamic CUDA runtime dependency")

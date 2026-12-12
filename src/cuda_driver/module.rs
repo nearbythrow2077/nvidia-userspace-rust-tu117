@@ -134,14 +134,15 @@ pub unsafe extern "C" fn cuFuncGetAttribute(
         let regs = i32::from(kernel.registers);
         let value = match attr {
             // Supported simple, unlinked TU117 kernels use bank zero and
-            // have no static shared allocation, private frame or clusters.
+            // have no private frame or clusters.
             0 if (1..=64).contains(&regs) => 1024,
-            1..=3 => 0,
+            1 => kernel.shared_bytes as i32,
+            2..=3 => 0,
             4 => regs,
             5 => i32::from(image[50]), // virtual architecture in e_flags
             6 => i32::from(image[48]),
             7 => 0, // default cache mode
-            8 => 49152,
+            8 => 49152 - kernel.shared_bytes as i32,
             9 => -1, // default carveout
             10..=15 => 0,
             _ => return Err(UNSUPPORTED),
@@ -169,7 +170,7 @@ pub unsafe extern "C" fn cuLaunchKernel(
     use crate::tu117_push::compute::{Grid, LOCAL_BYTES, SPAN_BYTES};
     current(|session| {
         session.streams.validate(stream)?;
-        if shared != 0 || !extra.is_null() {
+        if !extra.is_null() {
             return Err(UNSUPPORTED);
         }
         if params.is_null() {
@@ -185,6 +186,10 @@ pub unsafe extern "C" fn cuLaunchKernel(
             })
             .ok_or(INVALID_HANDLE)?;
         let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| INVALID_IMAGE)?;
+        let shared_bytes = shared
+            .checked_add(kernel.shared_bytes)
+            .filter(|&n| n <= 49152)
+            .ok_or(INVALID)?;
         if kernel
             .argument_ranges()
             .first()
@@ -224,6 +229,7 @@ pub unsafe extern "C" fn cuLaunchKernel(
             blocks: [gx, gy, gz],
             threads: [bx, by, bz],
             registers: kernel.registers,
+            shared_bytes,
             program: buffer.gpu_address() + CODE as u64,
             program_bytes: code_bytes,
             constant: buffer.gpu_address(),
