@@ -121,6 +121,19 @@ impl CopyQueue<'_> {
         self.run(|pb| pb.copy(dst, src, bytes))
     }
 
+    /// Copy disjoint ranges of one mapping under a single exclusive borrow.
+    pub fn copy_within(
+        &mut self,
+        buffer: &mut Allocation<'_>,
+        dst_offset: usize,
+        src_offset: usize,
+        bytes: u32,
+    ) -> Result<()> {
+        let dst = self.address(buffer, dst_offset, bytes)?;
+        let src = self.address(buffer, src_offset, bytes)?;
+        self.run(|pb| pb.copy(dst, src, bytes))
+    }
+
     fn run(
         &mut self,
         encode: impl FnOnce(&mut PushBuffer) -> std::result::Result<(), EncodeError>,

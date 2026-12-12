@@ -120,3 +120,46 @@ GGML_CUDA_DISABLE_GRAPHS=1 GGML_NO_BACKTRACE=1 \
 python3 validation/verify_cuda_llama.py --bin-dir "$HOME/Projects/llama.cpp/build/bin" \
     --model target/ref/stories15M-q4_0.gguf --layers 1 --outdir "target/story-$(date +%s)"
 ```
+
+## Native full offload on TU117
+
+On the same unmodified VMM-enabled llama.cpp build, the Rust driver ran
+Stories15M Q4_0 with **7/7 layers** on CUDA0. Each process reported
+12.56 MiB of CUDA0 model buffers. The loader check found only the selected
+libcuda. No bridge was used. CUDA graph capture was disabled on both paths.
+
+| Prompt and report | Rust tokens/s | NVIDIA tokens/s |
+|---|---:|---:|
+| [Once upon a time](c5-live/stories-full.json) | 210.74 | 1461.28 |
+| [The capital of France is](c5-live/stories-second.json) | 213.40 | 1468.69 |
+
+These are medians across four runs per driver, alternating the starting
+driver. Each run requested 16 generated tokens and timed 15 decode steps.
+Stdout for each prompt was byte-identical across all eight executions.
+The first result began “Once upon a time, there was a little girl named
+Lily.” This tests execution and consistency, not factual accuracy.
+The Rust channel waits after every grid and transfer. These short runs
+include that cost and are specific to this model and machine.
+
+Report SHA-256 Evidence IDs in table order are
+`ev_7f8dfe5e42f7d5b136002bb17f47e105c1849b51c9b1baa9a5393bbf76156ce6` and
+`ev_399a087cb66afd10a1f75f88f072fd41d0a1510adc968f9404c8cae2e4b94c41`.
+
+```sh
+set -e
+for prompt in "Once upon a time" "The capital of France is"; do
+    GGML_CUDA_DISABLE_GRAPHS=1 GGML_NO_BACKTRACE=1 \
+    python3 validation/verify_cuda_llama.py --bin-dir "$HOME/Projects/llama.cpp/build/bin" \
+        --model target/ref/stories15M-q4_0.gguf --layers 99 --require-full-offload \
+        --prompt "$prompt" --outdir "target/stories-$(date +%s%N)"
+done
+```
+
+Initial host aborts identified missing softmax opt-in, same-allocation
+copy and register-dependent thread limits. In a separate vendor module
+probe, 616 sorted mul_mat_vec_f entries gave register and max-thread
+pairs (SHA-256 Evidence ID
+`ev_c816364b1e51c07e0d4e73640465292b54d992933997982a2bc4f352e73f5127`).
+For example 64, 72 and 76 registers gave 1024, 896 and 768 threads.
+The successful decode runs saw no GPU timeout or Xid. The separate
+[shared memory exception](compute.md) limits launches to 48 KiB.

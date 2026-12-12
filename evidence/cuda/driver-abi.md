@@ -156,3 +156,12 @@ The combined probe output has SHA-256 Evidence ID
 Other setters remain unsupported. The [submission cap](compute.md)
 is 48 KiB including static storage. The opt-in property alone does
 not establish that a 64 KiB grid can run.
+
+## Copies inside one allocation
+
+The extended streams probe alternates both directions of a 1025-byte
+copy between offsets 13 and 3072 of the same 4097-byte device buffer.
+The CPU reference and both CUDA paths matched across eight iterations,
+SHA-256 Evidence ID
+`ev_b244e9dc9d679eea2cdaf1c5a168c423e015db2c9a1f6c3eaf762352c61052ab`.
+The copy queue checks both ranges and rejects overlap before submission.
