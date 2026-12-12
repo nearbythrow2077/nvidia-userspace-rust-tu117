@@ -47,4 +47,5 @@ upload containing the three device pointers and count at offset 0x160.
 The trace also contains the 0x204220c6 packet. Its descriptor and the
 surrounding process-specific addresses must be decoded before native launch.
 Do not replay captured addresses. The optional `--native-dir target/cuda`
-comparison requires a native module loader and kernel launch implementation.
+comparison still requires a native kernel launch implementation. The native
+[file loading and lookup test](driver-abi.md) exercises both PTX and cubin.

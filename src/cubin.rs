@@ -94,6 +94,32 @@ impl<'a> Elf<'a> {
     }
 }
 
+/// Identify a single scalar SM75 kernel and validate its code and parameters.
+/// Reject multiple entries and executable relocations until linking is supported.
+pub fn single_entry(data: &[u8]) -> Result<&str> {
+    let elf = Elf::parse(data)?;
+    let mut entry = None;
+    for header in elf.sections.as_chunks::<64>().0 {
+        let tail = elf
+            .names
+            .get(word(header, 0)? as usize..)
+            .ok_or(Error::InvalidElf)?;
+        let name = std::ffi::CStr::from_bytes_until_nul(tail).map_err(|_| Error::InvalidElf)?;
+        if matches!(word(header, 4)?, 4 | 9) && !name.to_bytes().starts_with(b".rel.debug") {
+            return Err(Error::Unsupported);
+        }
+        if let Some(symbol) = name.to_bytes().strip_prefix(b".text.") {
+            if entry.is_some() || symbol.is_empty() {
+                return Err(Error::Unsupported);
+            }
+            entry = Some(std::str::from_utf8(symbol).map_err(|_| Error::Unsupported)?);
+        }
+    }
+    let entry = entry.ok_or(Error::MissingSection)?;
+    Kernel::parse(data, entry)?;
+    Ok(entry)
+}
+
 #[derive(Debug)]
 pub struct Kernel<'a> {
     pub text: &'a [u8],
@@ -215,6 +241,7 @@ mod tests {
             3,
         )
         .unwrap();
+        assert_eq!(single_entry(&data), Ok("vector_add"));
         let kernel = Kernel::parse(&data, "vector_add").unwrap();
         assert_eq!((kernel.text.len(), kernel.registers), (256, 12));
         assert_eq!(
@@ -237,6 +264,7 @@ mod tests {
         assert!(Kernel::parse(&data, "missing").is_err());
         for n in 0..offset(&data, 40).unwrap() + half(&data, 60).unwrap() * 64 {
             assert!(Kernel::parse(&data[..n], "vector_add").is_err());
+            assert!(single_entry(&data[..n]).is_err());
         }
         let mut corrupted = data;
         corrupted[48] = 80;

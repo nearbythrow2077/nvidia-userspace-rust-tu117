@@ -1,6 +1,7 @@
 //! Synchronous TU117 Driver API subset. Context handles are thread-local.
 //! All exported raw pointers follow the CUDA C caller's lifetime contract.
 mod lookup;
+mod module;
 use crate::cuda_context::{
     Allocation, Context, ContextDevice, ContextError, CopyQueue, MemoryKind,
 };
@@ -32,6 +33,7 @@ struct Session {
     queue: RefCell<CopyQueue<'static>>,
     device: BTreeMap<u64, RefCell<Buffer>>,
     host: BTreeMap<usize, u64>,
+    modules: BTreeMap<usize, module::Module>,
 }
 
 fn status(result: Result<()>) -> i32 {
@@ -190,6 +192,7 @@ pub unsafe extern "C" fn cuCtxCreate_v2(out: *mut *mut c_void, flags: u32, devic
             queue,
             device: BTreeMap::new(),
             host: BTreeMap::new(),
+            modules: BTreeMap::new(),
         })
     });
     // SAFETY: opaque tokens are compared as numbers and never dereferenced.
