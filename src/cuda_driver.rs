@@ -1,5 +1,7 @@
 //! Synchronous TU117 Driver API subset. Context handles are thread-local.
 //! All exported raw pointers follow the CUDA C caller's lifetime contract.
+mod contexts;
+use contexts::*;
 mod device;
 mod lookup;
 mod module;
@@ -24,12 +26,7 @@ type Buffer = Allocation<'static>;
 static DEVICE: OnceLock<ContextDevice> = OnceLock::new();
 static NEXT: AtomicUsize = AtomicUsize::new(1);
 
-thread_local! {
-    static STACK: RefCell<Vec<Session>> = const { RefCell::new(Vec::new()) };
-}
-
 struct Session {
-    id: usize,
     context: Rc<Context>,
     queue: RefCell<CopyQueue<'static>>,
     device: BTreeMap<u64, RefCell<Buffer>>,
@@ -51,16 +48,6 @@ fn error(e: ContextError) -> i32 {
         ContextError::Timeout => 702,
         _ => 999,
     }
-}
-
-fn current(call: impl FnOnce(&mut Session) -> Result<()>) -> i32 {
-    if DEVICE.get().is_none() {
-        return NOT_INITIALIZED;
-    }
-    status(STACK.with(|stack| {
-        let mut sessions = stack.try_borrow_mut().map_err(|_| BAD_CONTEXT)?;
-        call(sessions.last_mut().ok_or(BAD_CONTEXT)?)
-    }))
 }
 
 impl Session {
@@ -162,63 +149,6 @@ pub unsafe extern "C" fn cuDeviceGet(out: *mut i32, ordinal: i32) -> i32 {
     // SAFETY: caller owns the checked output slot.
     unsafe { out.write(ordinal) };
     0
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuCtxCreate_v2(out: *mut *mut c_void, flags: u32, device: i32) -> i32 {
-    let Some(connection) = DEVICE.get() else {
-        return NOT_INITIALIZED;
-    };
-    if out.is_null() {
-        return INVALID;
-    }
-    if device != 0 {
-        return BAD_DEVICE;
-    }
-    if flags & !8 != 0 {
-        return UNSUPPORTED;
-    }
-    let ctx = match connection.create_copy_context() {
-        Ok(ctx) => Rc::new(ctx),
-        Err(e) => return error(e),
-    };
-    let queue = match ctx.copy_queue_shared() {
-        Ok(queue) => RefCell::new(queue),
-        Err(e) => return error(e),
-    };
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    STACK.with(|stack| {
-        stack.borrow_mut().push(Session {
-            id,
-            context: ctx,
-            queue,
-            device: BTreeMap::new(),
-            host: BTreeMap::new(),
-            modules: BTreeMap::new(),
-            scratch: None,
-        })
-    });
-    // SAFETY: opaque tokens are compared as numbers and never dereferenced.
-    unsafe { out.write(std::ptr::without_provenance_mut(id)) };
-    0
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn cuCtxDestroy_v2(handle: *mut c_void) -> i32 {
-    if DEVICE.get().is_none() {
-        return NOT_INITIALIZED;
-    }
-    STACK.with(|stack| {
-        let mut slots = stack.borrow_mut();
-        let Some(index) = slots
-            .iter()
-            .position(|session| session.id == handle as usize)
-        else {
-            return BAD_CONTEXT;
-        };
-        slots.remove(index);
-        0
-    })
 }
 
 #[unsafe(no_mangle)]

@@ -6,6 +6,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = Path("/usr/lib/x86_64-linux-gnu/libcuda.so.595.112.07")
 CASES = {
+    "cuDevicePrimaryCtxRetain": 7000,
+    "cuDevicePrimaryCtxRelease": 7000,
+    "cuDevicePrimaryCtxRelease_v2": 11000,
+    "cuCtxSetCurrent": 4000,
+    "cuCtxGetCurrent": 4000,
+    "cuCtxGetDevice": 2000,
+    "cuCtxPushCurrent_v2": 4000,
+    "cuCtxPopCurrent_v2": 4000,
     "cuDeviceGetName": 2000,
     "cuDeviceTotalMem_v2": 3020,
     "cuDeviceGetUuid": 9020,
@@ -47,7 +55,7 @@ def main():
     comparisons = 0
     cases = []
     for entry, minimum in CASES.items():
-        maximum = {"cuDeviceGetUuid": 11039, "cuCtxCreate_v2": 11039, "cuCtxSynchronize": 12999,
+        maximum = {"cuDevicePrimaryCtxRelease": 10999, "cuCtxGetDevice": 12999, "cuDeviceGetUuid": 11039, "cuCtxCreate_v2": 11039, "cuCtxSynchronize": 12999,
                    "cuGetProcAddress": 11999}.get(entry, 13020)
         symbol = entry.removesuffix("_v2")
         for version in sorted({0, minimum, maximum, 13021}):
