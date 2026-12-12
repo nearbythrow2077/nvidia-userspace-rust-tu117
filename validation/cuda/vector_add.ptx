@@ -1,0 +1,35 @@
+.version 7.0
+.target sm_75
+.address_size 64
+
+.visible .entry vector_add(
+    .param .u64 a,
+    .param .u64 b,
+    .param .u64 output,
+    .param .u32 count
+) {
+    .reg .pred p;
+    .reg .b32 t, n, block, width;
+    .reg .b64 pa, pb, pc, offset;
+    .reg .f32 x, y, z;
+    ld.param.u64 pa, [a];
+    ld.param.u64 pb, [b];
+    ld.param.u64 pc, [output];
+    ld.param.u32 n, [count];
+    mov.u32 t, %tid.x;
+    mov.u32 block, %ctaid.x;
+    mov.u32 width, %ntid.x;
+    mad.lo.u32 t, block, width, t;
+    setp.ge.u32 p, t, n;
+    @p bra done;
+    mul.wide.u32 offset, t, 4;
+    add.u64 pa, pa, offset;
+    add.u64 pb, pb, offset;
+    add.u64 pc, pc, offset;
+    ld.global.f32 x, [pa];
+    ld.global.f32 y, [pb];
+    add.rn.f32 z, x, y;
+    st.global.f32 [pc], z;
+done:
+    ret;
+}
