@@ -1,0 +1,38 @@
+107 /dev/nvidiactl fd=8 REQ=0xc030462b class=0x40 obj=0x5c000014 parent=0x5c000002 size=0
+107 rc=0 status=0 obj=0x5c000014
+108 /dev/nvidiactl fd=8 REQ=0xc020462a cmd=0xd01 obj=0xc1d00404 size=12
+108 rc=0 status=0
+109 /dev/nvidiactl fd=8 REQ=0xc038464e mem=0x5c000014 dev=0x5c000003 off=0 len=0x200000 mapfd=16 flags=0xc0000
+109 rc=0 status=0 linear=0x6000310000
+110 /dev/nvidiactl fd=8 REQ=0xc028465e
+110 rc=0
+111 /dev/nvidia-uvm fd=9 REQ=0x49
+111 rc=0
+112 /dev/nvidia-uvm fd=9 REQ=0x21
+112 rc=0
+113 /dev/nvidiactl fd=8 REQ=0xc030462b class=0x3e obj=0x5c000016 parent=0x5c000002 size=0
+113 rc=0 status=0 obj=0x5c000016
+114 /dev/nvidiactl fd=8 REQ=0xc020462a cmd=0xd01 obj=0xc1d00404 size=12
+114 rc=0 status=0
+115 /dev/nvidiactl fd=8 REQ=0xc038464e mem=0x5c000016 dev=0x5c000002 off=0 len=0x3800000 mapfd=16 flags=0xc0000
+115 rc=0 status=0 linear=0x18f8b4000
+116 /dev/nvidia-uvm fd=9 REQ=0x49
+116 rc=0
+117 /dev/nvidia-uvm fd=9 REQ=0x21
+117 rc=0
+55550 openat(AT_FDCWD</home/spectre/Projects/nvidia-userspace-rust>, "/dev/nvidia0", O_RDWR|O_CLOEXEC) = 16</dev/nvidia0<char 195:0>>
+55550 ioctl(8</dev/nvidiactl<char 195:255>>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffe8ce6dce0) = 0
+55550 mmap(0x200200000, 2097152, PROT_READ|PROT_WRITE, MAP_SHARED|MAP_FIXED, 16</dev/nvidia0<char 195:0>>, 0) = 0x200200000
+55550 ioctl(8</dev/nvidiactl<char 195:255>>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x5e, 0x28), 0x7ffe8ce6dcb0) = 0
+55550 close(16</dev/nvidia0<char 195:0>>) = 0
+55550 ioctl(9</dev/nvidia-uvm<char 241:0>>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffe8ce6d8b0) = 0
+55550 ioctl(9</dev/nvidia-uvm<char 241:0>>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffe8ce6b4a0) = 0
+55550 ioctl(8</dev/nvidiactl<char 195:255>>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffe8ce6da00) = 0
+55550 ioctl(8</dev/nvidiactl<char 195:255>>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffe8ce6c910) = 0
+55550 openat(AT_FDCWD</home/spectre/Projects/nvidia-userspace-rust>, "/dev/nvidiactl", O_RDWR|O_CLOEXEC) = 16</dev/nvidiactl<char 195:255>>
+55550 ioctl(8</dev/nvidiactl<char 195:255>>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffe8ce6dad0) = 0
+55550 mmap(0x200400000, 58720256, PROT_READ|PROT_WRITE, MAP_SHARED|MAP_FIXED, 16</dev/nvidiactl<char 195:255>>, 0) = 0x200400000
+55550 close(16</dev/nvidiactl<char 195:255>>) = 0
+55550 ioctl(9</dev/nvidia-uvm<char 241:0>>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffe8ce6d6a0) = 0
+55550 ioctl(9</dev/nvidia-uvm<char 241:0>>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffe8ce6b290) = 0
+55550 ioctl(8</dev/nvidiactl<char 195:255>>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffe8ce6ddc0) = 0
