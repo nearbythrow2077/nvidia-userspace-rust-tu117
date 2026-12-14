@@ -28,3 +28,8 @@ pub mod tls;
 pub mod tu117_push;
 #[cfg(feature = "vendor-interop")]
 pub mod vendor;
+
+/// Return a typed validation error without changing the order of ABI checks.
+fn reject_if<E>(invalid: bool, error: E) -> Result<(), E> {
+    if invalid { Err(error) } else { Ok(()) }
+}

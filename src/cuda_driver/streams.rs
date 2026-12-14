@@ -1,8 +1,6 @@
 //! Serialized streams. All transfers and grids wait for GPU completion
 //! before returning, including the asynchronous ABI entry points.
 use super::*;
-type Handle = *mut c_void;
-const INVALID_HANDLE: i32 = 400;
 
 #[derive(Default)]
 pub(super) struct Streams {
@@ -32,7 +30,6 @@ impl Streams {
         }
         // Null and CU_STREAM_LEGACY share an ID. The per-thread stream
         // has its own identity even though the same channel executes both.
-        let new_id = || NEXT.fetch_add(1, Ordering::Relaxed);
         if stream as usize == 2 {
             Ok(*self
                 .per_thread
@@ -57,9 +54,7 @@ impl Streams {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuMemGetInfo_v2(free: *mut usize, total: *mut usize) -> i32 {
     current(|_| {
-        if free.is_null() || total.is_null() {
-            return Err(INVALID);
-        }
+        crate::reject_if(free.is_null() || total.is_null(), INVALID)?;
         let (available, heap) = DEVICE
             .get()
             .ok_or(NOT_INITIALIZED)?
@@ -74,36 +69,16 @@ pub unsafe extern "C" fn cuMemGetInfo_v2(free: *mut usize, total: *mut usize) ->
     })
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuStreamCreate(out: *mut Handle, flags: u32) -> i32 {
-    current(|s| {
-        if out.is_null() || flags > 1 {
-            return Err(INVALID);
-        }
-        let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        s.streams.flags.insert(id, flags);
-        // SAFETY: caller supplies a writable stream handle slot.
-        unsafe { out.write(std::ptr::without_provenance_mut(id)) };
-        Ok(())
-    })
-}
+session_query!(cuStreamCreate(out: *mut Handle, flags: u32), out, |s| {
+    crate::reject_if(flags > 1, INVALID)?;
+    let id = new_id();
+    s.streams.flags.insert(id, flags);
+    std::ptr::without_provenance_mut(id)
+});
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuStreamGetFlags(stream: Handle, out: *mut u32) -> i32 {
-    current(|s| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
-        let flags = s
-            .streams
-            .flags
-            .get(&(stream as usize))
-            .ok_or(INVALID_HANDLE)?;
-        // SAFETY: caller supplies a writable flags slot.
-        unsafe { out.write(*flags) };
-        Ok(())
-    })
-}
+session_query!(cuStreamGetFlags(stream: Handle, out: *mut u32), out, |s| {
+    *s.streams.flags.get(&(stream as usize)).ok_or(INVALID_HANDLE)?
+});
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuStreamDestroy_v2(stream: Handle) -> i32 {
@@ -129,22 +104,12 @@ pub extern "C" fn cuStreamSynchronize(stream: Handle) -> i32 {
     })
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuEventCreate(out: *mut Handle, flags: u32) -> i32 {
-    current(|s| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
-        if flags & !3 != 0 {
-            return Err(UNSUPPORTED);
-        }
-        let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        s.streams.events.insert(id, 0);
-        // SAFETY: caller supplies a writable event handle slot.
-        unsafe { out.write(std::ptr::without_provenance_mut(id)) };
-        Ok(())
-    })
-}
+session_query!(cuEventCreate(out: *mut Handle, flags: u32), out, |s| {
+    crate::reject_if(flags & !3 != 0, UNSUPPORTED)?;
+    let id = new_id();
+    s.streams.events.insert(id, 0);
+    std::ptr::without_provenance_mut(id)
+});
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuEventRecord(event: Handle, stream: Handle) -> i32 {
@@ -175,9 +140,7 @@ pub extern "C" fn cuEventSynchronize(event: Handle) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn cuStreamWaitEvent(stream: Handle, event: Handle, flags: u32) -> i32 {
     current(|s| {
-        if flags != 0 {
-            return Err(UNSUPPORTED);
-        }
+        crate::reject_if(flags != 0, UNSUPPORTED)?;
         s.streams.validate(stream)?;
         s.streams.complete(event)
     })
@@ -238,18 +201,9 @@ pub extern "C" fn cuMemsetD8Async(dst: u64, value: u8, bytes: usize, stream: Han
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuStreamGetId(stream: Handle, out: *mut u64) -> i32 {
-    current(|s| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
-        let id = s.streams.resolve(stream)?;
-        // SAFETY: caller supplies a writable unsigned long long.
-        unsafe { out.write(id as u64) };
-        Ok(())
-    })
-}
+session_query!(cuStreamGetId(stream: Handle, out: *mut u64), out, |s| {
+    s.streams.resolve(stream)? as u64
+});
 
 pub(super) unsafe extern "C" fn resolve_stream(
     context: Handle,
@@ -257,9 +211,7 @@ pub(super) unsafe extern "C" fn resolve_stream(
     out: *mut Handle,
 ) -> i32 {
     by_handle(context as usize, |_, s| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
+        crate::reject_if(out.is_null(), INVALID)?;
         let token = s.streams.resolve(stream)?;
         // SAFETY: the observed callback receives a writable opaque handle slot.
         unsafe { out.write(std::ptr::without_provenance_mut(token)) };
@@ -269,9 +221,7 @@ pub(super) unsafe extern "C" fn resolve_stream(
 
 pub(super) unsafe extern "C" fn stream_id(context: Handle, token: Handle, out: *mut u64) -> i32 {
     by_handle(context as usize, |_, s| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
+        crate::reject_if(out.is_null(), INVALID)?;
         let id = token as usize;
         if !s.streams.flags.contains_key(&id)
             && s.streams.legacy.get() != Some(&id)

@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 const PAGE: usize = 2 << 20;
 const BASE: u64 = 1 << 36;
 const LIMIT: u64 = 1 << 39;
-const INVALID_HANDLE: i32 = 400;
 
 struct Binding {
     id: u64,
@@ -23,6 +22,14 @@ pub(super) struct Arena {
 }
 
 impl Arena {
+    fn free_backing(&mut self, id: u64) -> Result<()> {
+        self.backing
+            .remove(&id)
+            .ok_or(INVALID_HANDLE)?
+            .free()
+            .map_err(error)
+    }
+
     pub(super) fn contains(&self, address: u64) -> bool {
         self.mapped.contains_key(&address)
     }
@@ -48,9 +55,7 @@ impl Arena {
     }
 
     fn map(&mut self, addr: u64, bytes: usize, id: u64) -> Result<()> {
-        if !self.live.contains(&id) {
-            return Err(INVALID_HANDLE);
-        }
+        crate::reject_if(!self.live.contains(&id), INVALID_HANDLE)?;
         let end = addr.checked_add(bytes as u64).ok_or(INVALID)?;
         let (_, limit) = self
             .reservations
@@ -68,13 +73,9 @@ impl Arena {
         {
             return Err(INVALID);
         }
-        if self.mapped.values().any(|b| b.id == id) {
-            return Err(UNSUPPORTED);
-        }
+        crate::reject_if(self.mapped.values().any(|b| b.id == id), UNSUPPORTED)?;
         let buf = self.backing.get_mut(&id).ok_or(INVALID_HANDLE)?;
-        if buf.len_bytes() != bytes {
-            return Err(UNSUPPORTED);
-        }
+        crate::reject_if(buf.len_bytes() != bytes, UNSUPPORTED)?;
         buf.reserve_at(addr).map_err(error)?;
         self.mapped.insert(addr, Binding { id, end });
         Ok(())
@@ -83,29 +84,21 @@ impl Arena {
     // Support pool teardown covering multiple adjacent allocations.
     fn span(&self, start: u64, bytes: usize) -> Result<Vec<(u64, u64)>> {
         let stop = start.checked_add(bytes as u64).ok_or(INVALID)?;
-        if bytes == 0 {
-            return Err(INVALID);
-        }
+        crate::reject_if(bytes == 0, INVALID)?;
         let mut keys = Vec::new();
         let mut cursor = start;
         for (&addr, binding) in self.mapped.range(start..stop) {
-            if cursor != addr {
-                return Err(INVALID);
-            }
+            crate::reject_if(cursor != addr, INVALID)?;
             keys.push((addr, binding.id));
             cursor = binding.end;
         }
-        if cursor != stop {
-            return Err(INVALID);
-        }
+        crate::reject_if(cursor != stop, INVALID)?;
         Ok(keys)
     }
 }
 
 unsafe fn property(prop: *const [u32; 4]) -> Result<()> {
-    if prop.is_null() {
-        return Err(INVALID);
-    }
+    crate::reject_if(prop.is_null(), INVALID)?;
     // SAFETY: first four words of CUmemAllocationProp describe allocation
     // type, handle types, location type and device ordinal.
     if unsafe { prop.read() } != [1, 0, 1, 0] {
@@ -134,27 +127,17 @@ pub unsafe extern "C" fn cuMemGetAllocationGranularity(
     0
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuMemAddressReserve(
+session_query!(cuMemAddressReserve(
     out: *mut u64,
     bytes: usize,
     align: usize,
     hint: u64,
     flags: u64,
-) -> i32 {
-    current(|s| {
-        if out.is_null() || flags != 0 {
-            return Err(INVALID);
-        }
-        if hint != 0 {
-            return Err(UNSUPPORTED);
-        }
-        let base = s.vmm.reserve(bytes, align)?;
-        // SAFETY: writable CUdeviceptr output.
-        unsafe { out.write(base) };
-        Ok(())
-    })
-}
+), out, |s| {
+    crate::reject_if(flags != 0, INVALID)?;
+    crate::reject_if(hint != 0, UNSUPPORTED)?;
+    s.vmm.reserve(bytes, align)?
+});
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuMemAddressFree(base: u64, bytes: usize) -> i32 {
@@ -170,27 +153,16 @@ pub extern "C" fn cuMemAddressFree(base: u64, bytes: usize) -> i32 {
     })
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuMemCreate(
-    out: *mut u64,
-    bytes: usize,
-    prop: *const [u32; 4],
-    flags: u64,
-) -> i32 {
-    current(|s| {
-        if out.is_null() || flags != 0 || bytes == 0 || !bytes.is_multiple_of(PAGE) {
-            return Err(INVALID);
-        }
-        // SAFETY: caller owns property record and handle output slot.
-        unsafe { property(prop) }?;
-        let buffer = s.context.physical(bytes).map_err(error)?;
-        let id = NEXT.fetch_add(1, Ordering::Relaxed) as u64;
-        s.vmm.backing.insert(id, buffer);
-        s.vmm.live.insert(id);
-        unsafe { out.write(id) };
-        Ok(())
-    })
-}
+session_query!(cuMemCreate(out: *mut u64, bytes: usize, prop: *const [u32; 4], flags: u64), out, |s| {
+    crate::reject_if(flags != 0 || bytes == 0 || !bytes.is_multiple_of(PAGE), INVALID)?;
+    // SAFETY: caller owns property record and handle output slot.
+    unsafe { property(prop) }?;
+    let buffer = s.context.physical(bytes).map_err(error)?;
+    let id = new_id() as u64;
+    s.vmm.backing.insert(id, buffer);
+    s.vmm.live.insert(id);
+    id
+});
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuMemMap(addr: u64, bytes: usize, offset: usize, id: u64, flags: u64) -> i32 {
@@ -203,16 +175,9 @@ pub extern "C" fn cuMemMap(addr: u64, bytes: usize, offset: usize, id: u64, flag
 #[unsafe(no_mangle)]
 pub extern "C" fn cuMemRelease(id: u64) -> i32 {
     current(|s| {
-        if !s.vmm.live.remove(&id) {
-            return Err(INVALID_HANDLE);
-        }
+        crate::reject_if(!s.vmm.live.remove(&id), INVALID_HANDLE)?;
         if !s.vmm.mapped.values().any(|b| b.id == id) {
-            s.vmm
-                .backing
-                .remove(&id)
-                .ok_or(INVALID_HANDLE)?
-                .free()
-                .map_err(error)?;
+            s.vmm.free_backing(id)?;
         }
         Ok(())
     })
@@ -268,12 +233,7 @@ pub extern "C" fn cuMemUnmap(start: u64, bytes: usize) -> i32 {
             }
             s.vmm.mapped.remove(&addr);
             if !s.vmm.live.contains(&id) {
-                s.vmm
-                    .backing
-                    .remove(&id)
-                    .ok_or(INVALID_HANDLE)?
-                    .free()
-                    .map_err(error)?;
+                s.vmm.free_backing(id)?;
             }
         }
         Ok(())

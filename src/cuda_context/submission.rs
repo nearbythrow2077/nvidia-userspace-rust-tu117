@@ -39,9 +39,7 @@ impl Submission {
         let mut info = [engine, 0, 0, 0];
         rm.control(channel, 0x906f0101, &mut info)
             .map_err(|e| ContextError::Resource("copy class", e))?;
-        if info[1] != 0xc5b5 {
-            return Err(ContextError::UnsupportedDevice);
-        }
+        crate::reject_if(info[1] != 0xc5b5, ContextError::UnsupportedDevice)?;
         let mut token = 0u32;
         rm.control(channel, 0xc36f0108, &mut token)
             .map_err(|e| ContextError::Resource("work submit token", e))?;
@@ -162,9 +160,8 @@ impl CopyQueue<'_> {
         encode: impl FnOnce(&mut PushBuffer) -> std::result::Result<(), EncodeError>,
     ) -> Result<()> {
         let mut pb = self.begin()?;
-        encode(&mut pb).map_err(ContextError::Encode)?;
-        pb.release(self.buffer.gpu_address() + FENCE as u64, 1)
-            .map_err(ContextError::Encode)?;
+        encode(&mut pb)?;
+        pb.release(self.buffer.gpu_address() + FENCE as u64, 1)?;
         self.submit(pb, false)
     }
 
@@ -179,21 +176,16 @@ impl CopyQueue<'_> {
         let local = span + u64::from(SPAN_BYTES);
         let qmd = local + u64::from(LOCAL_BYTES);
         let completion = self.buffer.gpu_address() + FENCE as u64;
-        let descriptor = grid
-            .descriptor(completion, 1)
-            .map_err(ContextError::Encode)?;
+        let descriptor = grid.descriptor(completion, 1)?;
         let mut pb = self.begin()?;
         // These channel methods depend only on the scratch mapping. Copy
         // submissions bind a different subchannel and leave them untouched.
         let state = self.buffer.context.submission.as_ref().unwrap();
         if state.compute_span.get() != Some(span) {
-            pb.compute_setup(local, span)
-                .map_err(ContextError::Encode)?;
+            pb.compute_setup(local, span)?;
         }
-        pb.inline_grid(qmd, &descriptor)
-            .map_err(ContextError::Encode)?;
-        pb.report_grid(completion + 16)
-            .map_err(ContextError::Encode)?;
+        pb.inline_grid(qmd, &descriptor)?;
+        pb.report_grid(completion + 16)?;
         self.submit(pb, true)?;
         self.buffer
             .context
@@ -207,9 +199,7 @@ impl CopyQueue<'_> {
 
     fn begin(&self) -> Result<PushBuffer> {
         let state = self.buffer.context.submission.as_ref().unwrap();
-        if state.pending.get() {
-            return Err(ContextError::Timeout);
-        }
+        crate::reject_if(state.pending.get(), ContextError::Timeout)?;
         let mut pb = PushBuffer::default();
         if !state.bound.get() {
             pb.bind_compute();
@@ -220,16 +210,15 @@ impl CopyQueue<'_> {
 
     fn submit(&mut self, pb: PushBuffer, compute: bool) -> Result<()> {
         let (_, put) = self.buffer.context.gpfifo_indices();
-        if put >= RING_ENTRIES {
-            return Err(ContextError::InvalidContext);
-        }
+        crate::reject_if(put >= RING_ENTRIES, ContextError::InvalidContext)?;
         let base = self.buffer.gpu_address();
-        let entry = pb.gpfifo_entry(base).map_err(ContextError::Encode)?;
+        let entry = pb.gpfifo_entry(base)?;
         // The recorded C5C0 entry uses SYNC_WAIT.
         let entry = entry | (u64::from(compute) << 41);
-        if std::mem::size_of_val(pb.words()) > FENCE {
-            return Err(ContextError::InvalidSize);
-        }
+        crate::reject_if(
+            std::mem::size_of_val(pb.words()) > FENCE,
+            ContextError::InvalidSize,
+        )?;
         self.buffer.write(FENCE, &[0; 32])?;
         // SAFETY: the private pinned command buffer is mapped and idle,
         // page-aligned and checked above. The host and GPFIFO are both

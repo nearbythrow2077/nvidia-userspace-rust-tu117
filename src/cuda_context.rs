@@ -52,6 +52,12 @@ pub enum ContextError {
     Uvm(u32, u32),
 }
 
+impl From<crate::tu117_push::EncodeError> for ContextError {
+    fn from(error: crate::tu117_push::EncodeError) -> Self {
+        Self::Encode(error)
+    }
+}
+
 type Result<T> = std::result::Result<T, ContextError>;
 
 struct Mapping {
@@ -276,9 +282,10 @@ impl ContextDevice {
         let choice = session
             .gpfifo_selection(index)
             .map_err(ContextError::Driver)?;
-        if choice.selected_class != 0xc46f {
-            return Err(ContextError::UnsupportedDevice);
-        }
+        crate::reject_if(
+            choice.selected_class != 0xc46f,
+            ContextError::UnsupportedDevice,
+        )?;
         let rm = session
             .rm
             .into_inner()

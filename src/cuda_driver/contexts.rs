@@ -39,10 +39,7 @@ fn with_state(call: impl FnOnce(&mut Registry, &mut Vec<usize>) -> Result<()>) -
 }
 
 pub(super) fn current(call: impl FnOnce(&mut Session) -> Result<()>) -> i32 {
-    with_state(|s, stack| {
-        let id = stack.last().ok_or(BAD_CONTEXT)?;
-        call(s.sessions.get_mut(id).ok_or(BAD_CONTEXT)?)
-    })
+    by_handle(0, |_, session| call(session))
 }
 
 pub(super) fn by_handle(id: usize, call: impl FnOnce(usize, &mut Session) -> Result<()>) -> i32 {
@@ -61,7 +58,7 @@ impl Registry {
         let connection = DEVICE.get().ok_or(NOT_INITIALIZED)?;
         let ctx = Rc::new(connection.create_copy_context().map_err(error)?);
         let queue = RefCell::new(ctx.copy_queue_shared().map_err(error)?);
-        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let id = new_id();
         static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         self.sessions.insert(
             id,
@@ -96,7 +93,6 @@ impl Registry {
     }
 }
 
-type Handle = *mut c_void;
 unsafe fn write(out: *mut Handle, id: usize) {
     // SAFETY: all callers check the output slot. Tokens are never dereferenced.
     unsafe { out.write(std::ptr::without_provenance_mut(id)) };
@@ -105,15 +101,9 @@ unsafe fn write(out: *mut Handle, id: usize) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuCtxCreate_v2(out: *mut Handle, flags: u32, device: i32) -> i32 {
     with_state(|s, stack| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
-        if device != 0 {
-            return Err(BAD_DEVICE);
-        }
-        if flags & !8 != 0 {
-            return Err(UNSUPPORTED);
-        }
+        crate::reject_if(out.is_null(), INVALID)?;
+        crate::reject_if(device != 0, BAD_DEVICE)?;
+        crate::reject_if(flags & !8 != 0, UNSUPPORTED)?;
         let id = s.create()?;
         stack.push(id);
         unsafe { write(out, id) };
@@ -124,9 +114,7 @@ pub unsafe extern "C" fn cuCtxCreate_v2(out: *mut Handle, flags: u32, device: i3
 #[unsafe(no_mangle)]
 pub extern "C" fn cuCtxDestroy_v2(handle: Handle) -> i32 {
     with_state(|s, _| {
-        if s.primary == Some(handle as usize) {
-            return Err(BAD_CONTEXT);
-        }
+        crate::reject_if(s.primary == Some(handle as usize), BAD_CONTEXT)?;
         s.remove(handle as usize)
     })
 }
@@ -134,9 +122,7 @@ pub extern "C" fn cuCtxDestroy_v2(handle: Handle) -> i32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuCtxGetCurrent(out: *mut Handle) -> i32 {
     with_state(|_, stack| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
+        crate::reject_if(out.is_null(), INVALID)?;
         unsafe { write(out, stack.last().copied().unwrap_or(0)) };
         Ok(())
     })
@@ -159,17 +145,9 @@ pub extern "C" fn cuCtxSetCurrent(handle: Handle) -> i32 {
     })
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuCtxGetDevice(out: *mut i32) -> i32 {
-    current(|_| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
-        // SAFETY: single physical device, caller supplies writable ordinal.
-        unsafe { out.write(0) };
-        Ok(())
-    })
-}
+session_query!(cuCtxGetDevice(out: *mut i32), out, |_| {
+    0
+});
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuCtxPushCurrent_v2(handle: Handle) -> i32 {
@@ -183,9 +161,7 @@ pub extern "C" fn cuCtxPushCurrent_v2(handle: Handle) -> i32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuCtxPopCurrent_v2(out: *mut Handle) -> i32 {
     with_state(|_, stack| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
+        crate::reject_if(out.is_null(), INVALID)?;
         let id = stack.pop().ok_or(BAD_CONTEXT)?;
         unsafe { write(out, id) };
         Ok(())
@@ -194,12 +170,8 @@ pub unsafe extern "C" fn cuCtxPopCurrent_v2(out: *mut Handle) -> i32 {
 
 pub(super) unsafe fn primary(out: *mut Handle, device: i32, retain: bool) -> i32 {
     with_state(|s, _| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
-        if device != 0 {
-            return Err(BAD_DEVICE);
-        }
+        crate::reject_if(out.is_null(), INVALID)?;
+        crate::reject_if(device != 0, BAD_DEVICE)?;
         let id = match s.primary {
             Some(id) => id,
             None => {
@@ -225,9 +197,7 @@ pub unsafe extern "C" fn cuDevicePrimaryCtxRetain(out: *mut Handle, device: i32)
 #[unsafe(no_mangle)]
 pub extern "C" fn cuDevicePrimaryCtxRelease(device: i32) -> i32 {
     with_state(|s, _| {
-        if device != 0 {
-            return Err(BAD_DEVICE);
-        }
+        crate::reject_if(device != 0, BAD_DEVICE)?;
         s.retains = s.retains.checked_sub(1).ok_or(BAD_CONTEXT)?;
         if s.retains == 0 {
             let id = s.primary.take().ok_or(BAD_CONTEXT)?;
@@ -245,9 +215,7 @@ pub extern "C" fn cuDevicePrimaryCtxRelease_v2(device: i32) -> i32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuCtxGetId(handle: Handle, output: *mut u64) -> i32 {
     by_handle(handle as usize, |_, session| {
-        if output.is_null() {
-            return Err(INVALID);
-        }
+        crate::reject_if(output.is_null(), INVALID)?;
         // SAFETY: the caller supplies storage for an unsigned long long.
         unsafe { output.write(session.context_id) };
         Ok(())

@@ -31,12 +31,11 @@ pub enum EncodeError {
 pub struct PushBuffer(Vec<u32>);
 
 fn check_range(base: u64, bytes: u32) -> Result<(), EncodeError> {
-    if bytes == 0 {
-        return Err(EncodeError::Length);
-    }
-    if base == 0 || base > (1 << 49) - u64::from(bytes) {
-        return Err(EncodeError::Address);
-    }
+    crate::reject_if(bytes == 0, EncodeError::Length)?;
+    crate::reject_if(
+        base == 0 || base > (1 << 49) - u64::from(bytes),
+        EncodeError::Address,
+    )?;
     Ok(())
 }
 
@@ -64,9 +63,7 @@ impl PushBuffer {
     pub fn copy(&mut self, dst: u64, src: u64, bytes: u32) -> Result<(), EncodeError> {
         check_range(dst, bytes)?;
         check_range(src, bytes)?;
-        if dst.abs_diff(src) < u64::from(bytes) {
-            return Err(EncodeError::Overlap);
-        }
+        crate::reject_if(dst.abs_diff(src) < u64::from(bytes), EncodeError::Overlap)?;
         self.method(
             COPY,
             OFFSET_IN_UPPER,
@@ -98,9 +95,7 @@ impl PushBuffer {
 
     pub fn release(&mut self, address: u64, payload: u32) -> Result<(), EncodeError> {
         check_range(address, 4)?;
-        if !address.is_multiple_of(4) {
-            return Err(EncodeError::Alignment);
-        }
+        crate::reject_if(!address.is_multiple_of(4), EncodeError::Alignment)?;
         self.method(
             COPY,
             SET_SEMAPHORE_A,
@@ -114,15 +109,12 @@ impl PushBuffer {
     /// narrower address fields than the CE methods. Length is in dwords.
     pub fn gpfifo_entry(&self, base: u64) -> Result<u64, EncodeError> {
         let words = self.0.len();
-        if words == 0 || words > MAX_WORDS {
-            return Err(EncodeError::Length);
-        }
-        if !base.is_multiple_of(4) {
-            return Err(EncodeError::Alignment);
-        }
-        if base == 0 || base > (1 << 40) - 4 * words as u64 {
-            return Err(EncodeError::Address);
-        }
+        crate::reject_if(words == 0 || words > MAX_WORDS, EncodeError::Length)?;
+        crate::reject_if(!base.is_multiple_of(4), EncodeError::Alignment)?;
+        crate::reject_if(
+            base == 0 || base > (1 << 40) - 4 * words as u64,
+            EncodeError::Address,
+        )?;
         Ok(base | ((words as u64) << 42))
     }
 }
