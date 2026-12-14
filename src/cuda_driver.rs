@@ -5,6 +5,7 @@ use contexts::*;
 mod device;
 mod lookup;
 mod module;
+mod pitched;
 mod streams;
 mod tables;
 mod vmm;

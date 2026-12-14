@@ -215,9 +215,9 @@ without loading libcuda. This Rust API is separate from the Driver API exports.
 ## CUDA export status
 
 `tools/build_cuda.sh` builds a separate Driver API target at
-`target/cuda/libcuda.so.1`. Its [74 scoped exports](evidence/cuda/driver-abi.md)
-cover metadata, versioned procedure lookup, initialization, a thread-local
-context stack, serialized streams and events, memory operations and SM75 module
+`target/cuda/libcuda.so.1`. Its [75 scoped exports](evidence/cuda/driver-abi.md)
+cover metadata, versioned procedure lookup, initialization, shared contexts
+with per-thread bindings, serialized streams and events, memory operations and SM75 module
 loading for multi-entry cubins and PTX. [Native kernel launch](evidence/cuda/compute.md)
 passed 195 vector grids with the same cubin as NVIDIA. [Shared cudart](evidence/cuda/tables.md)
 ran vectorAdd, matrixMul, aggregate, shared storage, globals and cuBLAS
@@ -262,6 +262,22 @@ It defaults to `~/Projects/llama.cpp/build/bin`. Override `BIN_DIR` and
 tools/run_cuda_llama.sh "Once upon a time"
 ```
 
+
+For [Falcon-H1R-7B Q4_K_M](evidence/cuda/ggml-linkage.md#native-falcon-h1r-7b),
+place the model at `~/Downloads/Falcon-H1R-7B-Q4_K_M.gguf`. The launcher
+runs the local CUDA llama-cli with 30 GPU layers, an 8192-token context,
+Flash Attention, Q8_0 K and V caches and 512-token batches. The interactive
+session has a 15-minute timeout. To supply a different prompt, pass it as
+an argument. The launcher accepts the same path overrides as the small decode.
+
+```sh
+tools/run_cuda_falcon.sh "Calculate 567234+676243"
+```
+
+This workload requires the native [device-only 2D copy](evidence/cuda/driver-abi.md#device-only-pitched-transfers)
+lookup. The launcher sets `NVIDIA_USERSPACE_RE_DEVICE_2D=1` and
+`GGML_CUDA_DISABLE_GRAPHS=1` only for the child. Generic CUDA programs
+may also require host and array transfers, which are unsupported.
 
 The [CUDA ledger](evidence/parity/cuda-ledger.md) compares the two Rust builds
 with the installed amd64 libcuda 595.112.07. To check it and repeat the
@@ -331,7 +347,7 @@ Primary API references: [NVIDIA CUDA error handling](https://docs.nvidia.com/cud
 
 ### Dynamic CUDA runtime probes
 
-`python3 validation/verify_cuda_runtime.py --build-only` builds three small
+`python3 validation/verify_cuda_runtime.py --build-only` builds six small
 SM75 applications with nvcc and shared cudart. The 65-element vector add
 and 9×9 matrix multiply check every output against a CPU calculation. They
 exercise partial blocks and use only ordinary CUDA runtime calls.
@@ -339,5 +355,5 @@ exercise partial blocks and use only ordinary CUDA runtime calls.
 Once the driver and display checks pass, omit
 `--build-only` for a time-bounded comparison with the installed driver.
 `--vendor-interop` selects a separate forwarded run. The runner records
-library opens and fails if the native case loads the vendor driver. All three
+library opens and fails if the native case loads the vendor driver. All six
 samples matched the vendor on both native and forwarded builds.

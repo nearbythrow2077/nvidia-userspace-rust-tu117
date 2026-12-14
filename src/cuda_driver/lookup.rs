@@ -10,6 +10,15 @@ const VERSION_UNAVAILABLE: i32 = 2;
 fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
     let version = if version < 0 { 13020 } else { version };
     let (min, max, ptr) = match name {
+        // The pitched copy engine currently accepts device rectangles only.
+        // Let applications that require host/array fallback keep seeing this
+        // runtime capability as absent. Direct SDK calls can use the export.
+        b"cuMemcpy2DAsync"
+            if std::env::var_os("NVIDIA_USERSPACE_RE_DEVICE_2D").as_deref()
+                != Some(std::ffi::OsStr::new("1")) =>
+        {
+            return Err(NOT_FOUND);
+        }
         b"cuStreamGetId" if flags & 2 != 0 => return Err(VERSION_UNAVAILABLE),
         b"cuStreamGetId" => (12000, 13020, streams::cuStreamGetId as *mut c_void),
         b"cuCtxGetId" => (12000, 13020, cuCtxGetId as *mut c_void),
@@ -45,6 +54,7 @@ fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
         | b"cuEventRecord"
         | b"cuMemcpyHtoDAsync"
         | b"cuMemcpyDtoHAsync"
+        | b"cuMemcpy2DAsync"
         | b"cuMemcpyDtoDAsync"
         | b"cuMemsetD8Async"
             if flags & 2 != 0 =>
@@ -65,6 +75,7 @@ fn resolve(name: &[u8], version: i32, flags: u64) -> Result<*mut c_void> {
         b"cuEventSynchronize" => (2000, 13020, streams::cuEventSynchronize as *mut c_void),
         b"cuMemcpyHtoDAsync" => (3020, 13020, streams::cuMemcpyHtoDAsync_v2 as *mut c_void),
         b"cuMemcpyDtoHAsync" => (3020, 13020, streams::cuMemcpyDtoHAsync_v2 as *mut c_void),
+        b"cuMemcpy2DAsync" => (3020, 13020, pitched::cuMemcpy2DAsync_v2 as *mut c_void),
         b"cuMemcpyDtoDAsync" => (3020, 13020, streams::cuMemcpyDtoDAsync_v2 as *mut c_void),
         b"cuMemsetD8Async" => (3020, 13020, streams::cuMemsetD8Async as *mut c_void),
         b"cuLibraryLoadData" => (12000, 13020, module::cuLibraryLoadData as *mut c_void),

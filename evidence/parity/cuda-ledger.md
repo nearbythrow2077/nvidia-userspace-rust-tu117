@@ -2,7 +2,7 @@
 
 Reference `libcuda.so.595.112.07` (amd64), SHA-256 `db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9`.
 
-738 dynamic definitions including debugger data. Native build: 74 NATIVE, 0 FORWARDED, 664 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
+738 dynamic definitions including debugger data. Native build: 75 NATIVE, 0 FORWARDED, 663 MISSING. Interop build: 3 NATIVE, 23 FORWARDED, 712 MISSING.
 
 Scope covers [CPU metadata](../../validation/verify_cuda.py) and [TU117 memory, procedure and module lookup cases](../cuda/driver-abi.md). See [native launch](../cuda/compute.md) and [shared runtime](../cuda/tables.md) coverage. The two builds use separate context ownership. Calls through vendor-returned function pointers and tables also run in the vendor driver. MISSING includes internal Rust work without a validated CUDA ABI. The table excludes runtime lookup tables and hidden symbols.
 
@@ -430,7 +430,7 @@ Regenerate with `python3 tools/cuda_ledger.py` after the two release builds desc
 | `cuMemcpy` | T | MISSING | MISSING |
 | `cuMemcpy2D` | T | MISSING | MISSING |
 | `cuMemcpy2DAsync` | T | MISSING | MISSING |
-| `cuMemcpy2DAsync_v2` | T | MISSING | MISSING |
+| `cuMemcpy2DAsync_v2` | T | NATIVE | MISSING |
 | `cuMemcpy2DAsync_v2_ptsz` | T | MISSING | MISSING |
 | `cuMemcpy2DUnaligned` | T | MISSING | MISSING |
 | `cuMemcpy2DUnaligned_v2` | T | MISSING | MISSING |

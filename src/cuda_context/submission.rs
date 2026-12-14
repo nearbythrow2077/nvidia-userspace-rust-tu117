@@ -134,6 +134,25 @@ impl CopyQueue<'_> {
         self.run(|pb| pb.copy(dst, src, bytes))
     }
 
+    /// Submit one batch of pitched rows. A 64-row batch fits before the 4 KiB fence.
+    ///
+    /// # Safety
+    /// The caller must hold the owning session lock and validate the full
+    /// source and destination ranges, including pitches, before submission.
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    pub(crate) unsafe fn copy_rows(
+        &mut self,
+        rows: impl Iterator<Item = (u64, u64)>,
+        width: u32,
+    ) -> Result<()> {
+        self.run(|pb| {
+            for (dst, src) in rows {
+                pb.copy(dst, src, width)?;
+            }
+            Ok(())
+        })
+    }
+
     fn run(
         &mut self,
         encode: impl FnOnce(&mut PushBuffer) -> std::result::Result<(), EncodeError>,
