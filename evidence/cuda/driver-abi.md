@@ -175,3 +175,42 @@ The CPU reference and both CUDA paths matched across eight iterations,
 SHA-256 Evidence ID
 `ev_b244e9dc9d679eea2cdaf1c5a168c423e015db2c9a1f6c3eaf762352c61052ab`.
 The copy queue checks both ranges and rejects overlap before submission.
+
+## Device-only pitched transfers
+
+The on-disk CUDA 12 SDK header defines the 128-byte CUDA_MEMCPY2D_v2
+layout on Linux x86-64. Each 56-byte plane carries X in bytes, Y in rows,
+the memory type, host/device/array addresses, and pitch. The last two
+size_t fields specify width in bytes and height in rows. Falcon's copy
+in ggml-cuda/cpy.cu:478 uses cudaMemcpy2DAsync with device endpoints.
+
+The driver validates the stream, pitch, checked offsets, final extent
+and disjoint bounding ranges before emitting any C5B5 methods. It uses
+up to 64 of the validated linear copy packets per submission and waits
+for completion before reusing the 4096-byte command region. This
+synchronous implementation excludes host endpoints, CUDA arrays and
+overlapping rectangles. Unified addresses must resolve to device mappings.
+
+The direct export is cuMemcpy2DAsync_v2. The Falcon launcher opts into
+advertising this partial implementation through cuGetProcAddress with
+`NVIDIA_USERSPACE_RE_DEVICE_2D=1`. The existing pre-init lookup validator
+has a fixed list of targets, omitting this symbol. With the option on,
+its recorded lookup for cuMemcpy2DAsync version 3020 fails at the vendor
+probe because the target is absent from that list. The default profile
+passes unchanged. The [additional validator](../../validation/verify_cuda_pitched.py)
+enables the option, inspects ELF export addresses and compares all
+resolved requests in the 383-entry capture to the matching NVIDIA ABI.
+It verifies 62 resolved requests, including cuMemcpy2DAsync_v2. NVIDIA
+also has distinct entry addresses for cuDeviceGetUuid and cuDeviceGetUuid_v2.
+The native driver keeps those entry identities separate even on TU117.
+
+The [SDK probe](../../validation/cuda/pitched.c) copied 67 rows of
+97 bytes between different pitches and nonzero X and Y offsets using a
+nonblocking stream. All 17,664 destination bytes, including untouched
+padding, matched the host reference and NVIDIA. Output SHA-256 Evidence ID
+`ev_0f81b391332d30c332065a021b7eece99e585ca111293b1738ccdc4deac04879`.
+
+```sh
+tools/build_cuda.sh
+python3 validation/verify_cuda_pitched.py
+```

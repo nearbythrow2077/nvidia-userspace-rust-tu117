@@ -1,0 +1,26 @@
+{
+  "prompt": "Calculate 567234+676243",
+  "model": "Falcon-H1R-7B-Q4_K_M.gguf",
+  "model_sha256": "88c23612111f9c4f5476177d09ec5556c0f8df44e7cefaf711ebb3b3989db654",
+  "binary_sha256": "5c17c3c08f63ac01f9790615852bf53a35ed670409a69dd3e633466a38438224",
+  "offloaded": 30,
+  "total": 45,
+  "graphs_disabled": true,
+  "response_sha256": "be63e0ddccf34307389d586aa8cc30a13e278fd1d3006f8952b307208ee10c73",
+  "vendor": {
+    "driver_sha256": "db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9",
+    "model_mib": 2847.29,
+    "prompt_tokens": 49,
+    "prompt_tps": 27.42,
+    "decode_tokens": 272,
+    "decode_tps": 12.37
+  },
+  "rust": {
+    "driver_sha256": "bfce9158ea9edc978c1b668dea4e76b757d2d3081af0615333e1a9b2937ed825",
+    "model_mib": 2847.29,
+    "prompt_tokens": 49,
+    "prompt_tps": 22.64,
+    "decode_tokens": 272,
+    "decode_tps": 9.96
+  }
+}

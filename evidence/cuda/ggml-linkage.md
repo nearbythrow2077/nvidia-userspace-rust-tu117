@@ -234,3 +234,59 @@ measured 15 decode steps. These short runs measure this specific model.
 |---|---:|---:|---|
 | [Once upon a time](c5-live/stories-shared.json) | 416.10 | 1460.76 | `ev_8907b07728dbbc73a973c76288936ba5f5ece6a320b28152c52cda8724944bd3` |
 | [The capital of France is](c5-live/stories-shared2.json) | 419.19 | 1449.45 | `ev_89dd5f3431efc629688be97136ec308683885ae9951d3dd5bf3226ef0389d377` |
+
+## Native Falcon-H1R-7B
+
+The CUDA build of llama-cli at the revision above generated a complete
+answer to “Calculate 567234+676243” with the local Falcon-H1R-7B-Q4_K_M
+GGUF. The interactive run used the following arguments and reached
+1,243,477. The process exited normally on EOF. No token limit was added.
+
+```sh
+tools/run_cuda_falcon.sh "Calculate 567234+676243"
+```
+
+The [launcher](../../tools/run_cuda_falcon.sh) selects the native library
+per process. It sets graph capture off and enables the partial
+[device-only pitched transfer API](driver-abi.md#device-only-pitched-transfers).
+It requests 30 layers, 8192 context tokens, Flash Attention, q8_0 for both
+caches, 512 batch and microbatch, one parallel slot and Jinja formatting.
+The 44 repeating layers and output layer split across the CPU and GPU.
+The GPU held 29 repeating layers and the output layer. The 2,847.29 MiB
+model buffer, 123.27 MiB KV allocation, 88.19 MiB recurrent state and
+104 MiB compute buffer matched NVIDIA. The optional registration of
+a 133.19 MiB host mapping returned unsupported. ggml completed using
+its fallback. The Rust process loaded only target/cuda/libcuda.so.1.
+
+A paired run used the same settings with `--temp 0 --seed 1234 --single-turn
+--verbose`. Each CLI processed 49 prompt tokens and reported 272 generation
+tokens. The 552 response bytes matched exactly after excluding the banner,
+prompt and timing footer. Response SHA-256 Evidence ID
+`ev_be63e0ddccf34307389d586aa8cc30a13e278fd1d3006f8952b307208ee10c73`.
+These are single-run timings on AC/battery settings as found.
+
+| Driver | Prompt tokens/s | Generation tokens/s |
+|---|---:|---:|
+| Native Rust | 21.46 | 9.43 |
+| NVIDIA 595.112.07 | 26.74 | 11.67 |
+
+Repeat the lookup and inference comparisons from the repository root.
+
+```sh
+tools/build_cuda.sh
+python3 validation/verify_cuda_pitched.py
+python3 validation/verify_cuda_falcon.py --outdir "target/falcon-$(date +%s)"
+```
+
+The [repeat comparison](c5-live/falcon.json) reproduced the same response
+digest, token counts and offload. It measured 9.96 generation tokens/s
+on Rust and 12.37 on NVIDIA. Report SHA-256 Evidence ID
+`ev_febfca1a53d396a6c63018f6c61b437879ed81aee48ec2c1b912251fce40d280`.
+The native driver digest matched the built artifact. Loader logs showed
+one libcuda per process, with only the Rust path in the native run.
+
+The unfiltered CUDA0 suite was also run with the device-only 2D option
+enabled. It stopped after 1,419 successes at the same guarded MUL_MAT
+as before. The complete log matched the pre-Falcon run byte for byte
+(SHA-256 Evidence ID `ev_d1d4f2e5c5dfb6c5a689ac24caacd5b3cac9ed5d392ff902bbb24a7618b33785`).
+This limitation did not interrupt either Falcon comparison.

@@ -44,6 +44,9 @@ pub unsafe extern "C" fn cuDeviceTotalMem_v2(out: *mut usize, ordinal: i32) -> i
     })())
 }
 
+// Keep distinct procedure identities for pre-11.4 and v2 UUID lookups,
+// even though the physical UUID is also the v2 UUID on this non-MIG GPU.
+#[inline(never)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuDeviceGetUuid(out: *mut [u8; 16], ordinal: i32) -> i32 {
     status((|| {
