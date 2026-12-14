@@ -1,0 +1,364 @@
+{
+  "model": "Falcon-H1R-7B-Q4_K_M.gguf",
+  "model_sha256": "88c23612111f9c4f5476177d09ec5556c0f8df44e7cefaf711ebb3b3989db654",
+  "binary_sha256": "5c17c3c08f63ac01f9790615852bf53a35ed670409a69dd3e633466a38438224",
+  "prompt": "Calculate 567234+676243",
+  "graphs_disabled": true,
+  "driver_sha256": {
+    "base": "fcdff74b352d00ebdd8232ca6b7687ba68c6c55d77c9e7833ece32347e108bd4",
+    "vendor": "db145da485aa101c8a99c8304825703540c8ee94ae4548a230dc8d45402523d9",
+    "hot": "f830462469732e5a7e1127c2cd24e4bc9d716ab024666009919d3953acc6f043",
+    "staged": "a8206ad4e3c58e279179cb7ee1ad1200661273f909fb99b001136b39ee92f3b5"
+  },
+  "seed": 1234,
+  "temperature": 0,
+  "context": 8192,
+  "batch": 512,
+  "kv": "q8_0",
+  "prompt_tokens": 49,
+  "results": [
+    {
+      "driver": "base",
+      "layers": 30,
+      "ubatch": 512,
+      "response_sha256": "be63e0ddccf34307389d586aa8cc30a13e278fd1d3006f8952b307208ee10c73",
+      "decode_tokens": 272,
+      "model_mib": 2847.29,
+      "runs": [
+        {
+          "run": "before1",
+          "wall_s": 35.01,
+          "prompt_tps": 23.13,
+          "decode_tps": 9.41
+        },
+        {
+          "run": "before2",
+          "wall_s": 34.45,
+          "prompt_tps": 21.82,
+          "decode_tps": 9.33
+        },
+        {
+          "run": "before3",
+          "wall_s": 34.56,
+          "prompt_tps": 21.28,
+          "decode_tps": 9.39
+        }
+      ],
+      "medians": {
+        "wall_s": 34.56,
+        "prompt_tps": 21.82,
+        "decode_tps": 9.39
+      }
+    },
+    {
+      "driver": "staged",
+      "layers": 30,
+      "ubatch": 512,
+      "response_sha256": "be63e0ddccf34307389d586aa8cc30a13e278fd1d3006f8952b307208ee10c73",
+      "decode_tokens": 272,
+      "model_mib": 2847.29,
+      "runs": [
+        {
+          "run": "staged1",
+          "wall_s": 33.12,
+          "prompt_tps": 25.03,
+          "decode_tps": 9.56
+        }
+      ],
+      "medians": {
+        "wall_s": 33.12,
+        "prompt_tps": 25.03,
+        "decode_tps": 9.56
+      }
+    },
+    {
+      "driver": "hot",
+      "layers": 30,
+      "ubatch": 512,
+      "response_sha256": "be63e0ddccf34307389d586aa8cc30a13e278fd1d3006f8952b307208ee10c73",
+      "decode_tokens": 272,
+      "model_mib": 2847.29,
+      "runs": [
+        {
+          "run": "hot1",
+          "wall_s": 35.09,
+          "prompt_tps": 25.73,
+          "decode_tps": 8.81,
+          "excluded_from_median": "Concurrent diagnostic launch exhausted available VRAM"
+        },
+        {
+          "run": "hot2",
+          "wall_s": 32.39,
+          "prompt_tps": 24.66,
+          "decode_tps": 9.64
+        },
+        {
+          "run": "hot3",
+          "wall_s": 32.48,
+          "prompt_tps": 24.32,
+          "decode_tps": 9.65
+        },
+        {
+          "run": "hot4",
+          "wall_s": 32.76,
+          "prompt_tps": 24.41,
+          "decode_tps": 9.56
+        }
+      ],
+      "medians": {
+        "wall_s": 32.48,
+        "prompt_tps": 24.41,
+        "decode_tps": 9.64
+      }
+    },
+    {
+      "driver": "vendor",
+      "layers": 30,
+      "ubatch": 512,
+      "response_sha256": "be63e0ddccf34307389d586aa8cc30a13e278fd1d3006f8952b307208ee10c73",
+      "decode_tokens": 272,
+      "model_mib": 2847.29,
+      "runs": [
+        {
+          "run": "oracle30",
+          "wall_s": 26.68,
+          "prompt_tps": 26.14,
+          "decode_tps": 11.77
+        },
+        {
+          "run": "oracle30b",
+          "wall_s": 26.88,
+          "prompt_tps": 27.38,
+          "decode_tps": 11.62
+        },
+        {
+          "run": "oracle30c",
+          "wall_s": 26.75,
+          "prompt_tps": 26.07,
+          "decode_tps": 11.74
+        }
+      ],
+      "medians": {
+        "wall_s": 26.75,
+        "prompt_tps": 26.14,
+        "decode_tps": 11.74
+      }
+    },
+    {
+      "driver": "hot",
+      "layers": 34,
+      "ubatch": 512,
+      "response_sha256": "be63e0ddccf34307389d586aa8cc30a13e278fd1d3006f8952b307208ee10c73",
+      "decode_tokens": 272,
+      "model_mib": 3188.09,
+      "runs": [
+        {
+          "run": "layers34",
+          "wall_s": 26.34,
+          "prompt_tps": 29.76,
+          "decode_tps": 12.66
+        },
+        {
+          "run": "layers34b",
+          "wall_s": 25.34,
+          "prompt_tps": 27.9,
+          "decode_tps": 12.78
+        },
+        {
+          "run": "layers34c",
+          "wall_s": 26.03,
+          "prompt_tps": 27.28,
+          "decode_tps": 12.47
+        }
+      ],
+      "medians": {
+        "wall_s": 26.03,
+        "prompt_tps": 27.9,
+        "decode_tps": 12.66
+      }
+    },
+    {
+      "driver": "vendor",
+      "layers": 34,
+      "ubatch": 512,
+      "response_sha256": "be63e0ddccf34307389d586aa8cc30a13e278fd1d3006f8952b307208ee10c73",
+      "decode_tokens": 272,
+      "model_mib": 3188.09,
+      "runs": [
+        {
+          "run": "oracle34",
+          "wall_s": 22.58,
+          "prompt_tps": 31.49,
+          "decode_tps": 14.07
+        },
+        {
+          "run": "oracle34b",
+          "wall_s": 22.35,
+          "prompt_tps": 31.22,
+          "decode_tps": 14.25
+        },
+        {
+          "run": "oracle34c",
+          "wall_s": 22.52,
+          "prompt_tps": 31.58,
+          "decode_tps": 14.11
+        }
+      ],
+      "medians": {
+        "wall_s": 22.52,
+        "prompt_tps": 31.49,
+        "decode_tps": 14.11
+      }
+    },
+    {
+      "driver": "hot",
+      "layers": 35,
+      "ubatch": 512,
+      "response_sha256": "c8ef446f3b96554e6584a4c45c045d313c870ac9af0cfd0021dbbc9f1a0ae9aa",
+      "decode_tokens": 254,
+      "model_mib": 3280.4,
+      "runs": [
+        {
+          "run": "layers35",
+          "wall_s": 23.25,
+          "prompt_tps": 30.91,
+          "decode_tps": 13.58
+        }
+      ],
+      "medians": {
+        "wall_s": 23.25,
+        "prompt_tps": 30.91,
+        "decode_tps": 13.58
+      }
+    },
+    {
+      "driver": "vendor",
+      "layers": 35,
+      "ubatch": 512,
+      "response_sha256": "c8ef446f3b96554e6584a4c45c045d313c870ac9af0cfd0021dbbc9f1a0ae9aa",
+      "decode_tokens": 254,
+      "model_mib": 3280.4,
+      "runs": [
+        {
+          "run": "oracle35",
+          "wall_s": 20.24,
+          "prompt_tps": 32.8,
+          "decode_tps": 14.92
+        }
+      ],
+      "medians": {
+        "wall_s": 20.24,
+        "prompt_tps": 32.8,
+        "decode_tps": 14.92
+      }
+    },
+    {
+      "driver": "hot",
+      "layers": 35,
+      "ubatch": 128,
+      "response_sha256": "c8ef446f3b96554e6584a4c45c045d313c870ac9af0cfd0021dbbc9f1a0ae9aa",
+      "decode_tokens": 254,
+      "model_mib": 3280.4,
+      "runs": [
+        {
+          "run": "layers35small",
+          "wall_s": 22.66,
+          "prompt_tps": 29.2,
+          "decode_tps": 13.59
+        }
+      ],
+      "medians": {
+        "wall_s": 22.66,
+        "prompt_tps": 29.2,
+        "decode_tps": 13.59
+      }
+    },
+    {
+      "driver": "vendor",
+      "layers": 35,
+      "ubatch": 128,
+      "response_sha256": "c8ef446f3b96554e6584a4c45c045d313c870ac9af0cfd0021dbbc9f1a0ae9aa",
+      "decode_tokens": 254,
+      "model_mib": 3280.4,
+      "runs": [
+        {
+          "run": "oracle35small",
+          "wall_s": 20.15,
+          "prompt_tps": 33.07,
+          "decode_tps": 14.96
+        }
+      ],
+      "medians": {
+        "wall_s": 20.15,
+        "prompt_tps": 33.07,
+        "decode_tps": 14.96
+      }
+    },
+    {
+      "driver": "hot",
+      "layers": 36,
+      "ubatch": 64,
+      "response_sha256": "bf42b0d63d67342f6757b276a5896d5deb10ef1bfca84e04f28cf8a78c7af1b7",
+      "decode_tokens": 270,
+      "model_mib": 3363.23,
+      "runs": [
+        {
+          "run": "layers36",
+          "wall_s": 22.92,
+          "prompt_tps": 32.28,
+          "decode_tps": 14.35
+        },
+        {
+          "run": "layers36b",
+          "wall_s": 22.94,
+          "prompt_tps": 30.47,
+          "decode_tps": 14.18
+        },
+        {
+          "run": "layers36c",
+          "wall_s": 23.05,
+          "prompt_tps": 30.55,
+          "decode_tps": 14.09
+        }
+      ],
+      "medians": {
+        "wall_s": 22.94,
+        "prompt_tps": 30.55,
+        "decode_tps": 14.18
+      }
+    },
+    {
+      "driver": "vendor",
+      "layers": 36,
+      "ubatch": 64,
+      "response_sha256": "bf42b0d63d67342f6757b276a5896d5deb10ef1bfca84e04f28cf8a78c7af1b7",
+      "decode_tokens": 270,
+      "model_mib": 3363.23,
+      "runs": [
+        {
+          "run": "oracle36",
+          "wall_s": 19.95,
+          "prompt_tps": 34.62,
+          "decode_tps": 16.15
+        },
+        {
+          "run": "oracle36b",
+          "wall_s": 20.14,
+          "prompt_tps": 34.6,
+          "decode_tps": 15.84
+        },
+        {
+          "run": "oracle36c",
+          "wall_s": 20.07,
+          "prompt_tps": 35.03,
+          "decode_tps": 15.9
+        }
+      ],
+      "medians": {
+        "wall_s": 20.07,
+        "prompt_tps": 34.62,
+        "decode_tps": 15.9
+      }
+    }
+  ]
+}

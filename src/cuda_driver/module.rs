@@ -245,14 +245,13 @@ fn lookup_function(
     modules: &mut BTreeMap<usize, Module>,
     function: *mut c_void,
 ) -> Result<(&[u8], &mut Function, &mut GlobalStorage)> {
-    modules
-        .values_mut()
-        .find_map(|m| {
-            m.functions
-                .get_mut(&(function as usize))
-                .map(|f| (m.image.as_slice(), f, &mut m.globals))
-        })
-        .ok_or(INVALID_HANDLE)
+    // Both loaders allocate all function IDs under the registry lock,
+    // immediately followed by the owning module ID. The first higher module
+    // is the only possible owner. Check membership even after unload.
+    let id = function as usize;
+    let (_, module) = modules.range_mut(id..).next().ok_or(INVALID_HANDLE)?;
+    let entry = module.functions.get_mut(&id).ok_or(INVALID_HANDLE)?;
+    Ok((&module.image, entry, &mut module.globals))
 }
 
 #[unsafe(no_mangle)]

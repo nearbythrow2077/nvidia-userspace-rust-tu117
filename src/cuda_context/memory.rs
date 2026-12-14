@@ -324,9 +324,24 @@ impl Allocation<'_> {
             .ptr
             .cast::<u8>()
             .as_ptr();
-        for (i, &byte) in data.iter().enumerate() {
+        let mut written = 0;
+        if offset.is_multiple_of(8) {
+            // The mapping is page aligned. Keep device-visible writes
+            // volatile but publish aligned bank data eight bytes at a time.
+            for chunk in data.as_chunks::<8>().0 {
+                // SAFETY: each complete chunk is aligned and in bounds.
+                unsafe {
+                    ptr.add(offset + written)
+                        .cast::<u64>()
+                        .write_volatile(u64::from_ne_bytes(*chunk))
+                };
+                written += 8;
+            }
+        }
+        for &byte in &data[written..] {
             // SAFETY: the checked region lies in the live writable mapping.
-            unsafe { ptr.add(offset + i).write_volatile(byte) };
+            unsafe { ptr.add(offset + written).write_volatile(byte) };
+            written += 1;
         }
         Ok(())
     }

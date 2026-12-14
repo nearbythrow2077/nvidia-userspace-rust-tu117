@@ -17,6 +17,8 @@ pub(super) struct Submission {
     token: u32,
     pub(super) pending: Cell<bool>,
     bound: Cell<bool>,
+    #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+    compute_span: Cell<Option<u64>>,
 }
 
 impl Submission {
@@ -48,6 +50,8 @@ impl Submission {
             token,
             pending: Cell::new(false),
             bound: Cell::new(false),
+            #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
+            compute_span: Cell::new(None),
         })
     }
 }
@@ -179,13 +183,26 @@ impl CopyQueue<'_> {
             .descriptor(completion, 1)
             .map_err(ContextError::Encode)?;
         let mut pb = self.begin()?;
-        pb.compute_setup(local, span)
-            .map_err(ContextError::Encode)?;
+        // These channel methods depend only on the scratch mapping. Copy
+        // submissions bind a different subchannel and leave them untouched.
+        let state = self.buffer.context.submission.as_ref().unwrap();
+        if state.compute_span.get() != Some(span) {
+            pb.compute_setup(local, span)
+                .map_err(ContextError::Encode)?;
+        }
         pb.inline_grid(qmd, &descriptor)
             .map_err(ContextError::Encode)?;
         pb.report_grid(completion + 16)
             .map_err(ContextError::Encode)?;
-        self.submit(pb, true)
+        self.submit(pb, true)?;
+        self.buffer
+            .context
+            .submission
+            .as_ref()
+            .unwrap()
+            .compute_span
+            .set(Some(span));
+        Ok(())
     }
 
     fn begin(&self) -> Result<PushBuffer> {
@@ -214,8 +231,15 @@ impl CopyQueue<'_> {
             return Err(ContextError::InvalidSize);
         }
         self.buffer.write(FENCE, &[0; 32])?;
-        for (i, word) in pb.words().iter().enumerate() {
-            self.buffer.write(i * 4, &word.to_le_bytes())?;
+        // SAFETY: the private pinned command buffer is mapped and idle,
+        // page-aligned and checked above. The host and GPFIFO are both
+        // little-endian on this Linux amd64 target. Publish after the fence.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                pb.words().as_ptr(),
+                self.buffer.cpu_address().cast::<u32>(),
+                pb.words().len(),
+            );
         }
         let ring = self
             .buffer

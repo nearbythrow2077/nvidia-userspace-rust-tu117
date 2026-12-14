@@ -267,13 +267,29 @@ tools/run_cuda_llama.sh "Once upon a time"
 
 For [Falcon-H1R-7B Q4_K_M](evidence/cuda/ggml-linkage.md#native-falcon-h1r-7b),
 place the model at `~/Downloads/Falcon-H1R-7B-Q4_K_M.gguf`. The launcher
-runs the local CUDA llama-cli with 30 GPU layers, an 8192-token context,
+runs the local CUDA llama-cli with 34 GPU layers, an 8192-token context,
 Flash Attention, Q8_0 K and V caches and 512-token batches. The interactive
 session has a 15-minute timeout. To supply a different prompt, pass it as
 an argument. The launcher accepts the same path overrides as the small decode.
 
 ```sh
 tools/run_cuda_falcon.sh "Calculate 567234+676243"
+```
+
+See the [paired timings](evidence/cuda/falcon-performance.md) for each split.
+Set `FALCON_GPU_LAYERS=30` to reproduce v0.4.0. An idle 4 GiB GTX 1650 Ti
+also ran `FALCON_GPU_LAYERS=36 tools/run_cuda_falcon.sh`. That setting
+uses a 64-token microbatch and left just 28 MiB of VRAM free. It can
+change generated text and may run out of memory with other workloads.
+
+To compare the native and installed NVIDIA drivers, choose a fresh output
+directory. The benchmark runs three rounds per driver with greedy sampling,
+checks the loaded libraries and compares the full responses. Use
+`--layers 30` for the original settings or `--layers 36` for the smaller
+microbatch.
+
+```sh
+python3 tools/benchmark_falcon.py --layers 34 --outdir target/falcon-34
 ```
 
 This workload requires the native [device-only 2D copy](evidence/cuda/driver-abi.md#device-only-pitched-transfers)
