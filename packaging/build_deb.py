@@ -148,7 +148,7 @@ Architecture: amd64
 Maintainer: {MAINTAINER}
 Installed-Size: {(installed_size + 1023) // 1024}
 Depends: {depends}
-Homepage: https://github.com/nearbythrow2077/nvidia-userspace-rust
+Homepage: https://github.com/nearbythrow2077/nvidia-userspace-rust-tu117
 Description: {DESCRIPTION}
 ''')
         sums = []
