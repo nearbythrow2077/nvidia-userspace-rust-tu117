@@ -1,6 +1,6 @@
 //! Ordinary physical-device utilization path recovered from 595.99.02.
 #![allow(non_snake_case)]
-use crate::nvml_device::{NvmlDevice, resolve, with_initialized};
+use crate::nvml_device::{NvmlDevice, with_device};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -73,19 +73,15 @@ pub unsafe extern "C" fn nvmlDeviceGetUtilizationRates(
     handle: NvmlDevice,
     output: *mut NvmlUtilization,
 ) -> i32 {
-    with_initialized(|session| {
-        let Ok((_, device)) = resolve(session, handle) else {
-            return 2;
+    with_device(handle, output, |s, _, d| {
+        // Even a poisoned RM lock must publish zeroes.
+        let (status, value) = match s.client() {
+            Ok(mut rm) => rm.utilization(d),
+            Err(status) => (status, NvmlUtilization::default()),
         };
-        if output.is_null() {
-            return 2;
-        }
-        let (status, value) = session.utilization(device);
         // SAFETY: caller provides the eight-byte writable ABI extent.
-        unsafe {
-            output.write_unaligned(value);
-        }
-        status
+        unsafe { output.write_unaligned(value) };
+        crate::nvml_device::success(status)
     })
 }
 

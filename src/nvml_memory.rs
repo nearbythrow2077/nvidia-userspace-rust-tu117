@@ -5,9 +5,8 @@
 //! See evidence/rm-memory for exact static paths and live ABI observations.
 #![allow(non_snake_case)]
 
-use crate::nvml_device::{NvmlDevice, resolve, with_initialized};
+use crate::nvml_device::{NvmlDevice, success, with_device};
 
-const INVALID_ARGUMENT: i32 = 2;
 const NOT_SUPPORTED: i32 = 3;
 const FUNCTION_NOT_FOUND: i32 = 13;
 const MEMORY_V2_VERSION: u32 = 0x0200_0028;
@@ -53,16 +52,14 @@ unsafe fn write_legacy(values: [u64; 4], output: *mut NvmlMemory) -> i32 {
     if total == 0 {
         return NOT_SUPPORTED;
     }
-    // SAFETY: caller supplies24 writable bytes; only the three ABI fields change.
+    // SAFETY: one 24-byte legacy record, possibly unaligned.
     unsafe {
-        let bytes = output.cast::<u8>();
-        bytes.cast::<u64>().write_unaligned(total);
-        bytes.add(8).cast::<u64>().write_unaligned(free);
-        bytes
-            .add(16)
-            .cast::<u64>()
-            .write_unaligned(reserved.wrapping_add(used));
-    }
+        output.write_unaligned(NvmlMemory {
+            total,
+            free,
+            used: reserved.wrapping_add(used),
+        })
+    };
     0
 }
 
@@ -90,19 +87,10 @@ pub unsafe extern "C" fn nvmlDeviceGetMemoryInfo(
     handle: NvmlDevice,
     output: *mut NvmlMemory,
 ) -> i32 {
-    with_initialized(|session| {
-        if output.is_null() {
-            return INVALID_ARGUMENT;
-        }
-        let Ok((_, device)) = resolve(session, handle) else {
-            return INVALID_ARGUMENT;
-        };
-        let values = match session.memory_info(device) {
-            Ok(values) => values,
-            Err(status) => return status,
-        };
+    with_device(handle, output, |session, _, device| {
+        let values = session.client()?.memory_info(device)?;
         // SAFETY: forwarded caller's writable-buffer contract.
-        unsafe { write_legacy(values, output) }
+        success(unsafe { write_legacy(values, output) })
     })
 }
 
@@ -116,23 +104,14 @@ pub unsafe extern "C" fn nvmlDeviceGetMemoryInfo_v2(
     handle: NvmlDevice,
     output: *mut NvmlMemoryV2,
 ) -> i32 {
-    with_initialized(|session| {
-        if output.is_null() {
-            return INVALID_ARGUMENT;
-        }
-        let Ok((_, device)) = resolve(session, handle) else {
-            return INVALID_ARGUMENT;
-        };
+    with_device(handle, output, |session, _, device| {
         // SAFETY: caller supplies at least the readable version word.
         if unsafe { output.cast::<u32>().read_unaligned() } != MEMORY_V2_VERSION {
-            return FUNCTION_NOT_FOUND;
+            return Err(FUNCTION_NOT_FOUND);
         }
-        let values = match session.memory_info(device) {
-            Ok(values) => values,
-            Err(status) => return status,
-        };
+        let values = session.client()?.memory_info(device)?;
         // SAFETY: forwarded caller's writable-buffer contract.
-        unsafe { write_current(values, output) }
+        success(unsafe { write_current(values, output) })
     })
 }
 
@@ -146,26 +125,15 @@ pub unsafe extern "C" fn nvmlDeviceGetBAR1MemoryInfo(
     handle: NvmlDevice,
     output: *mut NvmlMemory,
 ) -> i32 {
-    with_initialized(|session| {
-        if output.is_null() {
-            return INVALID_ARGUMENT;
+    with_device(handle, output, |session, _, device| {
+        let values = session.client()?.bar1_info(device)?;
+        // SAFETY: publish all three fields even on a zero total.
+        unsafe { output.cast::<[u64; 3]>().write_unaligned(values) };
+        if values[0] == 0 {
+            Err(NOT_SUPPORTED)
+        } else {
+            Ok(())
         }
-        let Ok((_, device)) = resolve(session, handle) else {
-            return INVALID_ARGUMENT;
-        };
-        let values = match session.bar1_info(device) {
-            Ok(values) => values,
-            Err(status) => return status,
-        };
-        // SAFETY: caller grants24 writable bytes. Original writes all fields
-        // even when total0 causes its subsequent NOT_SUPPORTED status.
-        unsafe {
-            let bytes = output.cast::<u8>();
-            for (index, value) in values.into_iter().enumerate() {
-                bytes.add(index * 8).cast::<u64>().write_unaligned(value);
-            }
-        }
-        if values[0] == 0 { NOT_SUPPORTED } else { 0 }
     })
 }
 

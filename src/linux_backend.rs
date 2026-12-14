@@ -52,14 +52,10 @@ pub struct DriverSession {
 }
 
 impl DriverSession {
-    pub(crate) fn architecture_info(
+    pub(crate) fn client(
         &self,
-        device: &DeviceInfo,
-    ) -> Result<crate::nvml_architecture::ArchitectureInfo, i32> {
-        self.rm
-            .lock()
-            .map_err(|_| ERROR_UNKNOWN)?
-            .architecture_info(device)
+    ) -> Result<std::sync::MutexGuard<'_, crate::rm_backend::RmClient>, i32> {
+        self.rm.lock().map_err(|_| ERROR_UNKNOWN)
     }
 
     /// Query RM and compute the recorded TU117 GPFIFO choice for a device index.
@@ -69,41 +65,7 @@ impl DriverSession {
     /// the caller's CUDA driver.
     pub fn gpfifo_selection(&self, index: usize) -> Result<crate::cuda::GpfifoSelection, i32> {
         let device = self.devices.get(index).ok_or(2)?;
-        self.rm
-            .lock()
-            .map_err(|_| ERROR_UNKNOWN)?
-            .gpfifo_selection(device)
-    }
-
-    pub(crate) fn utilization(
-        &self,
-        device: &DeviceInfo,
-    ) -> (i32, crate::nvml_utilization::NvmlUtilization) {
-        match self.rm.lock() {
-            Ok(mut rm) => rm.utilization(device),
-            Err(_) => (999, crate::nvml_utilization::NvmlUtilization::default()),
-        }
-    }
-    pub(crate) fn clock_info(&self, device: &DeviceInfo, clock_type: u32) -> Result<u32, i32> {
-        self.rm
-            .lock()
-            .map_err(|_| 999)?
-            .clock_info(device, clock_type)
-    }
-    pub(crate) fn performance_state(&self, device: &DeviceInfo) -> Result<u32, i32> {
-        self.rm.lock().map_err(|_| 999)?.performance_state(device)
-    }
-    pub(crate) fn temperature(&self, device: &DeviceInfo) -> Result<u32, i32> {
-        self.rm.lock().map_err(|_| 999)?.temperature(device)
-    }
-    pub(crate) fn memory_info(&self, device: &DeviceInfo) -> Result<[u64; 4], i32> {
-        self.rm
-            .lock()
-            .map_err(|_| ERROR_UNKNOWN)?
-            .memory_info(device)
-    }
-    pub(crate) fn bar1_info(&self, device: &DeviceInfo) -> Result<[u64; 3], i32> {
-        self.rm.lock().map_err(|_| ERROR_UNKNOWN)?.bar1_info(device)
+        self.client()?.gpfifo_selection(device)
     }
 }
 

@@ -42,17 +42,49 @@ fn token(device: &DeviceInfo) -> NvmlDevice {
     (0x4e56_0000usize + device.minor as usize + 1) as NvmlDevice
 }
 
-pub(crate) fn resolve(
-    session: &DriverSession,
+// Keep the state lock through lookup, the query and publication of its result.
+pub(crate) fn with_device<T>(
     handle: NvmlDevice,
-) -> Result<(usize, &DeviceInfo), i32> {
-    session
-        .devices
-        .iter()
-        .enumerate()
-        .find(|(_, device)| token(device) == handle)
-        .ok_or(INVALID_ARGUMENT)
+    output: *mut T,
+    query: impl FnOnce(&DriverSession, usize, &DeviceInfo) -> Result<(), i32>,
+) -> i32 {
+    with_initialized(|session| {
+        if output.is_null() {
+            return INVALID_ARGUMENT;
+        }
+        let Some((index, device)) = session
+            .devices
+            .iter()
+            .enumerate()
+            .find(|(_, device)| token(device) == handle)
+        else {
+            return INVALID_ARGUMENT;
+        };
+        query(session, index, device).err().unwrap_or(0)
+    })
 }
+
+// Scalar queries change the output only on success. Keep the device lookup
+// and the unaligned C write in one place for every variant.
+macro_rules! scalar_query {
+    ($name:ident $(, $arg:ident)? => |$s:ident, $i:ident, $d:ident| $value:expr) => {
+        /// # Safety
+        /// The output must be null or writable for four bytes. Unknown handles
+        /// are rejected without dereferencing them. Errors preserve the output.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn $name(
+            handle: $crate::nvml_device::NvmlDevice, $($arg: u32,)? output: *mut u32,
+        ) -> i32 {
+            $crate::nvml_device::with_device(handle, output, |$s, $i, $d| {
+                let value = $value;
+                // SAFETY: the caller supplies one writable u32, possibly unaligned.
+                unsafe { output.write_unaligned(value) };
+                Ok(())
+            })
+        }
+    };
+}
+pub(crate) use scalar_query;
 
 /// Initialize the read-only kernel-backed session; repeated calls are counted.
 #[unsafe(no_mangle)]
@@ -231,49 +263,21 @@ unsafe fn parse_pci(input: *const c_char) -> Result<(u32, u16, u16), i32> {
     let mut trailing: c_char = 0;
     // SAFETY: caller supplies a C string; each conversion has correctly typed,
     // writable storage and the fixed format has no unbounded string conversion.
-    let full = unsafe {
-        __isoc99_sscanf(
-            input,
-            c"%x:%x:%x.%x%c".as_ptr(),
-            &mut domain,
-            &mut bus,
-            &mut device,
-            &mut function,
-            &mut trailing,
-        )
-    };
-    if full != 4 {
-        // SAFETY: same C string and correctly typed output storage.
-        let no_function = unsafe {
-            __isoc99_sscanf(
-                input,
-                c"%x:%x:%x%c".as_ptr(),
-                &mut domain,
-                &mut bus,
-                &mut device,
-                &mut trailing,
-            )
+    macro_rules! scan {
+        ($format:expr, $($field:ident),+) => {
+            unsafe { __isoc99_sscanf(input, $format.as_ptr(), $(&mut $field,)+ &mut trailing) }
         };
-        if no_function == 3 {
+    }
+    if scan!(c"%x:%x:%x.%x%c", domain, bus, device, function) != 4 {
+        if scan!(c"%x:%x:%x%c", domain, bus, device) == 3 {
             function = 0;
-        } else {
-            // SAFETY: same C string and correctly typed output storage.
-            let no_domain = unsafe {
-                __isoc99_sscanf(
-                    input,
-                    c"%x:%x.%x%c".as_ptr(),
-                    &mut bus,
-                    &mut device,
-                    &mut function,
-                    &mut trailing,
-                )
-            };
-            if no_domain != 3 {
-                return Err(INVALID_ARGUMENT);
-            }
+        } else if scan!(c"%x:%x.%x%c", bus, device, function) == 3 {
             domain = 0;
+        } else {
+            return Err(INVALID_ARGUMENT);
         }
     }
+
     if function != 0 {
         return Err(INVALID_ARGUMENT);
     }
@@ -326,46 +330,11 @@ pub unsafe extern "C" fn nvmlDeviceGetHandleByPciBusId(
     unsafe { nvmlDeviceGetHandleByPciBusId_v2(bus_id, output) }
 }
 
-/// Read the current physical-device index.
-///
-/// # Safety
-/// `index` must be null or writable for four bytes. Handles are not dereferenced.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetIndex(handle: NvmlDevice, index: *mut u32) -> i32 {
-    with_initialized(|session| {
-        if index.is_null() {
-            return INVALID_ARGUMENT;
-        }
-        let Ok((position, _)) = resolve(session, handle) else {
-            return INVALID_ARGUMENT;
-        };
-        // SAFETY: caller provides four writable output bytes.
-        unsafe {
-            index.write_unaligned(position as u32);
-        }
-        0
-    })
-}
+scalar_query!(nvmlDeviceGetIndex => |_s, index, _d| index as u32);
+scalar_query!(nvmlDeviceGetMinorNumber => |_s, _i, device| device.minor);
 
-/// Read the kernel device minor associated with this physical GPU.
-///
-/// # Safety
-/// `minor` must be null or writable for four bytes. Handles are not dereferenced.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetMinorNumber(handle: NvmlDevice, minor: *mut u32) -> i32 {
-    with_initialized(|session| {
-        if minor.is_null() {
-            return INVALID_ARGUMENT;
-        }
-        let Ok((_, device)) = resolve(session, handle) else {
-            return INVALID_ARGUMENT;
-        };
-        // SAFETY: caller provides four writable output bytes.
-        unsafe {
-            minor.write_unaligned(device.minor);
-        }
-        0
-    })
+pub(crate) fn success(status: i32) -> Result<(), i32> {
+    if status == 0 { Ok(()) } else { Err(status) }
 }
 
 unsafe fn write_string(value: &str, output: *mut c_char, length: u32) -> i32 {
@@ -384,65 +353,26 @@ unsafe fn write_string(value: &str, output: *mut c_char, length: u32) -> i32 {
     0
 }
 
-unsafe fn device_string(
-    handle: NvmlDevice,
-    output: *mut c_char,
-    length: u32,
-    select: impl FnOnce(&DeviceInfo) -> &str,
-) -> i32 {
-    with_initialized(|session| {
-        if output.is_null() {
-            return INVALID_ARGUMENT;
+macro_rules! device_string {
+    ($name:ident, $field:ident) => {
+        /// # Safety
+        /// The output must be null or writable for the supplied length.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn $name(
+            handle: NvmlDevice,
+            output: *mut c_char,
+            length: u32,
+        ) -> i32 {
+            with_device(handle, output, |_, _, device| {
+                // SAFETY: the caller grants a length-byte buffer.
+                success(unsafe { write_string(&device.$field, output, length) })
+            })
         }
-        let Ok((_, device)) = resolve(session, handle) else {
-            return INVALID_ARGUMENT;
-        };
-        // SAFETY: forwarded public caller's writable-buffer contract.
-        unsafe { write_string(select(device), output, length) }
-    })
+    };
 }
-
-/// Query the driver-reported name of this physical GPU.
-///
-/// # Safety
-/// `output` must be null or writable for `length` bytes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetName(
-    handle: NvmlDevice,
-    output: *mut c_char,
-    length: u32,
-) -> i32 {
-    // SAFETY: forwarded caller contract.
-    unsafe { device_string(handle, output, length, |d| &d.name) }
-}
-
-/// Query the kernel-reported UUID of this physical GPU.
-///
-/// # Safety
-/// `output` must be null or writable for `length` bytes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetUUID(
-    handle: NvmlDevice,
-    output: *mut c_char,
-    length: u32,
-) -> i32 {
-    // SAFETY: forwarded caller contract.
-    unsafe { device_string(handle, output, length, |d| &d.uuid) }
-}
-
-/// Query the kernel-reported VBIOS version in the observed uppercase form.
-///
-/// # Safety
-/// `output` must be null or writable for `length` bytes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetVbiosVersion(
-    handle: NvmlDevice,
-    output: *mut c_char,
-    length: u32,
-) -> i32 {
-    // SAFETY: forwarded caller contract.
-    unsafe { device_string(handle, output, length, |d| &d.vbios) }
-}
+device_string!(nvmlDeviceGetName, name);
+device_string!(nvmlDeviceGetUUID, uuid);
+device_string!(nvmlDeviceGetVbiosVersion, vbios);
 
 /// Query the kernel driver version checked during initialization.
 ///
@@ -470,13 +400,7 @@ pub struct NvmlPciInfo {
 }
 
 unsafe fn pci_info(handle: NvmlDevice, output: *mut NvmlPciInfo, version: u8) -> i32 {
-    with_initialized(|session| {
-        if output.is_null() {
-            return INVALID_ARGUMENT;
-        }
-        let Ok((_, device)) = resolve(session, handle) else {
-            return INVALID_ARGUMENT;
-        };
+    with_device(handle, output, |_, _, device| {
         let mut legacy = format!(
             "{:04X}:{:02X}:{:02X}.{:X}",
             device.pci_domain, device.pci_bus, device.pci_device, device.pci_function
@@ -505,45 +429,24 @@ unsafe fn pci_info(handle: NvmlDevice, output: *mut NvmlPciInfo, version: u8) ->
                 let _ = write_string(&device.bus_id, bytes.add(36).cast(), 32);
             }
         }
-        0
+        Ok(())
     })
 }
 
-/// Query the original 32-byte PCI layout.
-///
-/// # Safety
-/// `output` must be null or writable for at least 32 bytes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetPciInfo(handle: NvmlDevice, output: *mut NvmlPciInfo) -> i32 {
-    // SAFETY: forwarded caller contract; this variant writes only the old prefix.
-    unsafe { pci_info(handle, output, 1) }
+macro_rules! pci_query {
+    ($name:ident, $version:literal, $size:literal) => {
+        /// # Safety
+        #[doc = concat!("The output must be null or writable for ", $size, " bytes.")]
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn $name(handle: NvmlDevice, output: *mut NvmlPciInfo) -> i32 {
+            // SAFETY: each ABI grants the corresponding layout prefix.
+            unsafe { pci_info(handle, output, $version) }
+        }
+    };
 }
-
-/// Query the 36-byte PCI layout, including the subsystem ID.
-///
-/// # Safety
-/// `output` must be null or writable for at least 36 bytes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetPciInfo_v2(
-    handle: NvmlDevice,
-    output: *mut NvmlPciInfo,
-) -> i32 {
-    // SAFETY: forwarded caller contract.
-    unsafe { pci_info(handle, output, 2) }
-}
-
-/// Query the current 68-byte PCI layout.
-///
-/// # Safety
-/// `output` must be null or writable for at least 68 bytes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetPciInfo_v3(
-    handle: NvmlDevice,
-    output: *mut NvmlPciInfo,
-) -> i32 {
-    // SAFETY: forwarded caller contract.
-    unsafe { pci_info(handle, output, 3) }
-}
+pci_query!(nvmlDeviceGetPciInfo, 1, 32);
+pci_query!(nvmlDeviceGetPciInfo_v2, 2, 36);
+pci_query!(nvmlDeviceGetPciInfo_v3, 3, 68);
 
 /// Query the process command line using the recovered NVML file-read behavior.
 ///
