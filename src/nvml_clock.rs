@@ -1,7 +1,7 @@
 //! Recovered ordinary physical-GPU clock discovery and frequency query.
 //! Source identity and unimplemented alternate backends: evidence/clock/NOTES.md.
 #![allow(non_snake_case)]
-use crate::nvml_device::{NvmlDevice, resolve, with_initialized};
+use crate::nvml_device::scalar_query;
 
 /// Fixed-size requests preserve the ioctl payload sizes (not slice sizes).
 pub(crate) enum ClockRequest<'a> {
@@ -85,34 +85,7 @@ fn to_mhz(frequency: u32, scale: u32) -> u32 {
     ((u64::from(frequency) * u64::from(scale) / 100) as u32) / 1000
 }
 
-/// Query the current clock frequency in MHz for graphics, SM, memory or video.
-///
-/// # Safety
-/// `output` must be null or writable for four bytes. Unknown handles are rejected
-/// without dereferencing them; only successful queries modify caller output.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetClockInfo(
-    handle: NvmlDevice,
-    clock_type: u32,
-    output: *mut u32,
-) -> i32 {
-    with_initialized(|session| {
-        let Ok((_, device)) = resolve(session, handle) else {
-            return 2;
-        };
-        if output.is_null() {
-            return 2;
-        }
-        match session.clock_info(device, clock_type) {
-            Ok(value) => {
-                // SAFETY: caller supplies four writable bytes; unaligned allowed.
-                unsafe { output.write_unaligned(value) };
-                0
-            }
-            Err(status) => status,
-        }
-    })
-}
+scalar_query!(nvmlDeviceGetClockInfo, clock_type => |s, _i, d| s.client()?.clock_info(d, clock_type)?);
 
 #[cfg(test)]
 mod tests {

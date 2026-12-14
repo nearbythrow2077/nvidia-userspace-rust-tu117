@@ -3,7 +3,7 @@
 //! Alternate capability paths and the original platform-specific P0 adjustment
 //! remain outside this scope; see evidence/performance/NOTES.md.
 #![allow(non_snake_case)]
-use crate::nvml_device::{NvmlDevice, resolve, with_initialized};
+use crate::nvml_device::scalar_query;
 
 /// Original table at ELF VA 0x2245a0 matches exact masks, not a bit scan of
 /// arbitrary values. Zero, multi-bit masks and bits above P15 return UNKNOWN.
@@ -15,49 +15,8 @@ pub(crate) fn decode_pstate(mask: u32) -> u32 {
     }
 }
 
-unsafe fn query(handle: NvmlDevice, output: *mut u32) -> i32 {
-    with_initialized(|session| {
-        let Ok((_, device)) = resolve(session, handle) else {
-            return 2;
-        };
-        if output.is_null() {
-            return 2;
-        }
-        match session.performance_state(device) {
-            Ok(state) => {
-                // SAFETY: caller supplies four writable bytes. Only success
-                // changes output on the recovered ordinary physical-GPU path.
-                unsafe { output.write_unaligned(state) };
-                0
-            }
-            Err(status) => status,
-        }
-    })
-}
-
-/// Read the current performance state P0..P15, or UNKNOWN (32).
-///
-/// # Safety
-/// `output` must be null or writable for four bytes; handle belongs to this
-/// library. Unknown handles are rejected without dereferencing them.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetPerformanceState(
-    handle: NvmlDevice,
-    output: *mut u32,
-) -> i32 {
-    // SAFETY: forwards the caller's contract.
-    unsafe { query(handle, output) }
-}
-
-/// Legacy query for the same performance-state value.
-///
-/// # Safety
-/// Same caller contract as `nvmlDeviceGetPerformanceState`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetPowerState(handle: NvmlDevice, output: *mut u32) -> i32 {
-    // SAFETY: forwards the caller's contract.
-    unsafe { query(handle, output) }
-}
+scalar_query!(nvmlDeviceGetPerformanceState => |s, _i, d| s.client()?.performance_state(d)?);
+scalar_query!(nvmlDeviceGetPowerState => |s, _i, d| s.client()?.performance_state(d)?);
 
 #[cfg(test)]
 mod tests {

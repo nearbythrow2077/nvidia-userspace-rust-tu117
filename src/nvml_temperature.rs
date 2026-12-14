@@ -2,7 +2,7 @@
 //! Thermal discovery and retry policy are corroborated with synthetic replies
 //! supplied only to owned original-NVML processes; see evidence/temperature.
 #![allow(non_snake_case)]
-use crate::nvml_device::{NvmlDevice, resolve, with_initialized};
+use crate::nvml_device::scalar_query;
 
 /// The original stores seven entries in its fixed thermal target cache. Reject
 /// an oversized report safely rather than reproducing its unchecked overwrite.
@@ -58,34 +58,10 @@ pub(crate) fn instruction_status(executed: u32, status: u32) -> Result<(), i32> 
     }
 }
 
-/// Return the current GPU temperature in degrees Celsius for sensor0.
-///
-/// # Safety
-/// `output` must be null or writable for four bytes; handles belong to this
-/// library. Failed calls leave the caller's output unchanged.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nvmlDeviceGetTemperature(
-    handle: NvmlDevice,
-    sensor: u32,
-    output: *mut u32,
-) -> i32 {
-    with_initialized(|session| {
-        let Ok((_, device)) = resolve(session, handle) else {
-            return 2;
-        };
-        if output.is_null() || sensor != 0 {
-            return 2;
-        }
-        match session.temperature(device) {
-            Ok(value) => {
-                // SAFETY: forwarded caller's four-byte writable contract.
-                unsafe { output.write_unaligned(value) };
-                0
-            }
-            Err(status) => status,
-        }
-    })
-}
+scalar_query!(nvmlDeviceGetTemperature, sensor => |s, _i, d| {
+    if sensor != 0 { return Err(2); }
+    s.client()?.temperature(d)?
+});
 
 #[cfg(test)]
 mod tests {
