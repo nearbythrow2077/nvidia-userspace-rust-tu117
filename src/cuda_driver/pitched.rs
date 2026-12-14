@@ -27,12 +27,11 @@ impl Plane {
         width: usize,
         height: usize,
     ) -> Result<std::ops::Range<u64>> {
-        if self.kind != 2 && self.kind != 4 {
-            return Err(UNSUPPORTED);
-        }
-        if self.x.checked_add(width).ok_or(INVALID)? > self.pitch {
-            return Err(INVALID);
-        }
+        crate::reject_if(self.kind != 2 && self.kind != 4, UNSUPPORTED)?;
+        crate::reject_if(
+            self.x.checked_add(width).ok_or(INVALID)? > self.pitch,
+            INVALID,
+        )?;
         let offset = self
             .y
             .checked_mul(self.pitch)
@@ -62,9 +61,7 @@ pub unsafe extern "C" fn cuMemcpy2DAsync_v2(copy: *const Copy2d, stream: *mut c_
         }
         let src = c.src.range(s, c.width, c.height)?;
         let dst = c.dst.range(s, c.width, c.height)?;
-        if src.start < dst.end && dst.start < src.end {
-            return Err(UNSUPPORTED);
-        }
+        crate::reject_if(src.start < dst.end && dst.start < src.end, UNSUPPORTED)?;
         let width = u32::try_from(c.width).map_err(|_| INVALID)?;
         let mut queue = s.queue.borrow_mut();
         for start in (0..c.height).step_by(64) {

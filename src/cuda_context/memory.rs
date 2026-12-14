@@ -32,9 +32,7 @@ impl Ranges {
             }
             base = end;
         }
-        if END - base < size as u64 {
-            return Err(ContextError::OutOfAddressSpace);
-        }
+        crate::reject_if(END - base < size as u64, ContextError::OutOfAddressSpace)?;
         self.0.insert(base, base + size as u64);
         Ok((base, size))
     }
@@ -216,9 +214,7 @@ impl Context {
             .alloc(owner.gpu, class, &mut params)
             .map_err(|e| ContextError::Resource("allocate memory", e))?;
         allocation.handle = Some(handle);
-        if params.address(64) < size as u64 {
-            return Err(ContextError::InvalidSize);
-        }
+        crate::reject_if(params.address(64) < size as u64, ContextError::InvalidSize)?;
         if placement == Placement::CpuAndGpu {
             allocation.cpu = Some(cpu_map(
                 &rm,
@@ -256,9 +252,10 @@ impl Allocation<'_> {
 
     #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
     pub(crate) fn enable_access(&self) -> Result<()> {
-        if !self.has_range || self.base < END {
-            return Err(ContextError::InvalidSize);
-        }
+        crate::reject_if(
+            !self.has_range || self.base < END,
+            ContextError::InvalidSize,
+        )?;
         let owner = &*self.context.owner;
         let rm = owner.rm.lock().map_err(|_| ContextError::Driver(999))?;
         map_range(
@@ -273,9 +270,10 @@ impl Allocation<'_> {
 
     #[cfg(all(feature = "driver-abi", not(feature = "vendor-interop")))]
     pub(crate) fn unmap_physical(&mut self) -> Result<()> {
-        if !self.has_range || self.base < END {
-            return Err(ContextError::InvalidSize);
-        }
+        crate::reject_if(
+            !self.has_range || self.base < END,
+            ContextError::InvalidSize,
+        )?;
         if self
             .context
             .submission
@@ -314,16 +312,15 @@ impl Allocation<'_> {
         Ok(())
     }
 
+    fn cpu_bytes(&self) -> Result<*mut u8> {
+        let mapping = self.cpu.as_ref().ok_or(ContextError::InvalidContext)?;
+        Ok(mapping.ptr.cast().as_ptr())
+    }
+
     /// CPU writes only. Does not enqueue a CUDA copy.
     pub fn write(&mut self, offset: usize, data: &[u8]) -> Result<()> {
         self.check(offset, data.len())?;
-        let ptr = self
-            .cpu
-            .as_ref()
-            .ok_or(ContextError::InvalidContext)?
-            .ptr
-            .cast::<u8>()
-            .as_ptr();
+        let ptr = self.cpu_bytes()?;
         let mut written = 0;
         if offset.is_multiple_of(8) {
             // The mapping is page aligned. Keep device-visible writes
@@ -349,13 +346,7 @@ impl Allocation<'_> {
     /// CPU reads only. No implicit device synchronization.
     pub fn read(&self, offset: usize, data: &mut [u8]) -> Result<()> {
         self.check(offset, data.len())?;
-        let ptr = self
-            .cpu
-            .as_ref()
-            .ok_or(ContextError::InvalidContext)?
-            .ptr
-            .cast::<u8>()
-            .as_ptr();
+        let ptr = self.cpu_bytes()?;
         for (i, byte) in data.iter_mut().enumerate() {
             // SAFETY: the checked region lies in the live readable mapping.
             *byte = unsafe { ptr.add(offset + i).read_volatile() };
@@ -368,16 +359,8 @@ impl Allocation<'_> {
     /// does not cancel work or authorize buffer reuse.
     pub fn wait_for_word(&self, offset: usize, payload: u32, timeout: Duration) -> Result<()> {
         self.check(offset, 4)?;
-        if !offset.is_multiple_of(4) {
-            return Err(ContextError::Unaligned);
-        }
-        let base = self
-            .cpu
-            .as_ref()
-            .ok_or(ContextError::InvalidContext)?
-            .ptr
-            .cast::<u8>()
-            .as_ptr();
+        crate::reject_if(!offset.is_multiple_of(4), ContextError::Unaligned)?;
+        let base = self.cpu_bytes()?;
         let start = Instant::now();
         loop {
             // SAFETY: mmap is page aligned and the checked offset addresses a
@@ -387,9 +370,7 @@ impl Allocation<'_> {
                 std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
                 return Ok(());
             }
-            if start.elapsed() >= timeout {
-                return Err(ContextError::Timeout);
-            }
+            crate::reject_if(start.elapsed() >= timeout, ContextError::Timeout)?;
             std::thread::yield_now();
         }
     }

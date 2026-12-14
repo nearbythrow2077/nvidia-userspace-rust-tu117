@@ -6,7 +6,6 @@ const CHECK: [u8; 16] = [
 ];
 static RT: OnceLock<[usize; 13]> = OnceLock::new();
 static CHECKS: OnceLock<[usize; 3]> = OnceLock::new();
-type Handle = *mut c_void;
 const CONTEXT_IDS: [u8; 16] = [
     33, 49, 140, 96, 151, 20, 50, 72, 140, 166, 65, 255, 115, 36, 200, 242,
 ];
@@ -53,57 +52,35 @@ pub unsafe extern "C" fn cuGetExportTable(out: *mut *const usize, id: *const [u8
     }
 
     static HOOKS: OnceLock<[usize; 7]> = OnceLock::new();
+    // All sized tables put their byte length in slot zero. The storage
+    // table alone starts with a callback. Unimplemented slots stay null.
+    fn empty<const N: usize>(_: &OnceLock<[usize; N]>) -> [usize; N] {
+        let mut slots = [0; N];
+        slots[0] = size_of_val(&slots);
+        slots
+    }
+    macro_rules! table {
+        ($cell:ident, $($slot:literal => $entry:expr),+) => {
+            $cell.get_or_init(|| {
+                let mut slots = empty(&$cell);
+                $(slots[$slot] = $entry as *const () as usize;)+
+                slots
+            }).as_ptr()
+        };
+    }
+    static TLS: OnceLock<[usize; 3]> = OnceLock::new();
+    static IDS: OnceLock<[usize; 95]> = OnceLock::new();
+    static CLS: OnceLock<[usize; 4]> = OnceLock::new();
     // SAFETY: the input CUuuid supplies exactly 16 bytes.
     let table = match unsafe { id.read() } {
-        RUNTIME => RT
-            .get_or_init(|| {
-                let mut t = [0; 13];
-                t[0] = 104;
-                t[2] = get_primary as *const () as usize;
-                t
-            })
-            .as_ptr(),
-        CALLBACKS => HOOKS
-            .get_or_init(|| {
-                let mut t = [0; 7];
-                t[0] = 56;
-                t[2] = callback_data::<1024> as *const () as usize;
-                t[6] = callback_data::<14> as *const () as usize;
-                t
-            })
-            .as_ptr(),
-        TOOLS_TLS => {
-            static TLS: OnceLock<[usize; 3]> = OnceLock::new();
-            TLS.get_or_init(|| [24, 0, cuCtxGetCurrent as *const () as usize])
-                .as_ptr()
-        }
+        RUNTIME => table!(RT, 2 => get_primary),
+        CALLBACKS => table!(HOOKS, 2 => callback_data::<1024>, 6 => callback_data::<14>),
+        TOOLS_TLS => table!(TLS, 2 => cuCtxGetCurrent),
         CONTEXT_IDS => {
-            static IDS: OnceLock<[usize; 95]> = OnceLock::new();
-            IDS.get_or_init(|| {
-                let mut table = [0; 95];
-                table[0] = 760;
-                table[4] = cuCtxGetId as *const () as usize;
-                table[39] = streams::stream_id as *const () as usize;
-                table[51] = streams::resolve_stream as *const () as usize;
-                table
-            })
-            .as_ptr()
+            table!(IDS, 4 => cuCtxGetId, 39 => streams::stream_id, 51 => streams::resolve_stream)
         }
-        CONTEXT_STORAGE => {
-            static CLS: OnceLock<[usize; 4]> = OnceLock::new();
-            CLS.get_or_init(|| {
-                [
-                    put as *const () as usize,
-                    delete as *const () as usize,
-                    get as *const () as usize,
-                    0,
-                ]
-            })
-            .as_ptr()
-        }
-        CHECK => CHECKS
-            .get_or_init(|| [24, check as *const () as usize, 0])
-            .as_ptr(),
+        CONTEXT_STORAGE => table!(CLS, 0 => put, 1 => delete, 2 => get),
+        CHECK => table!(CHECKS, 1 => check),
         _ => std::ptr::null(),
     };
     // SAFETY: caller supplies a table pointer slot. Tables have static lifetime.
@@ -135,9 +112,10 @@ unsafe extern "C" fn put(
     destroy: Option<Destructor>,
 ) -> i32 {
     by_handle(context as usize, |id, s| {
-        if key.is_null() || s.storage.contains_key(&(key as usize)) {
-            return Err(INVALID);
-        }
+        crate::reject_if(
+            key.is_null() || s.storage.contains_key(&(key as usize)),
+            INVALID,
+        )?;
         s.storage.insert(
             key as usize,
             Entry {
@@ -161,9 +139,7 @@ unsafe extern "C" fn delete(context: Handle, key: Handle) -> i32 {
 
 unsafe extern "C" fn get(out: *mut Handle, context: Handle, key: Handle) -> i32 {
     by_handle(context as usize, |_, s| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
+        crate::reject_if(out.is_null(), INVALID)?;
         let entry = s.storage.get(&(key as usize)).ok_or(500)?;
         // SAFETY: caller supplies a writable storage result slot.
         unsafe { out.write(entry.data) };

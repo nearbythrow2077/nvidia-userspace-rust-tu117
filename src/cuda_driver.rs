@@ -1,5 +1,23 @@
 //! Synchronous TU117 Driver API subset. Only current bindings are thread-local.
 //! All exported raw pointers follow the CUDA C caller's lifetime contract.
+// Single-output Driver APIs all acquire the current session before
+// validating out. Only the output write needs an unsafe block here.
+// Keep input pointer checks and reads explicit in each implementation.
+macro_rules! session_query {
+    ($name:ident($($arg:ident: $ty:ty),* $(,)?), $out:ident, |$session:pat_param| $body:block) => {
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn $name($($arg: $ty),*) -> i32 {
+            current(|$session| {
+                if $out.is_null() { return Err(INVALID); }
+                let value = $body;
+                // SAFETY: the CUDA caller provides a writable slot of the declared type.
+                unsafe { $out.write(value) };
+                Ok(())
+            })
+        }
+    };
+}
+
 mod contexts;
 use contexts::*;
 mod device;
@@ -28,7 +46,23 @@ type Result<T> = std::result::Result<T, i32>;
 type Buffer = Allocation<'static>;
 
 static DEVICE: OnceLock<ContextDevice> = OnceLock::new();
-static NEXT: AtomicUsize = AtomicUsize::new(0x1000);
+type Handle = *mut c_void;
+const INVALID_HANDLE: i32 = 400;
+
+fn new_id() -> usize {
+    static NEXT: AtomicUsize = AtomicUsize::new(0x1000);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+// Check the output before any side effects and never write it on failure.
+// SAFETY: out must be null or a writable, aligned C slot of the declared type.
+unsafe fn publish<T>(out: *mut T, query: impl FnOnce() -> Result<T>) -> Result<()> {
+    crate::reject_if(out.is_null(), INVALID)?;
+    let value = query()?;
+    // SAFETY: the ABI caller provides the checked slot.
+    unsafe { out.write(value) };
+    Ok(())
+}
 
 struct Session {
     context_id: u64,
@@ -61,6 +95,15 @@ fn error(e: ContextError) -> i32 {
 }
 
 impl Session {
+    fn free_buffer(&mut self, ptr: u64) -> Result<()> {
+        self.device
+            .remove(&ptr)
+            .ok_or(INVALID)?
+            .into_inner()
+            .free()
+            .map_err(error)
+    }
+
     fn locate(&self, ptr: u64) -> Result<(&RefCell<Buffer>, usize)> {
         for buffer in self.modules.values().filter_map(|m| m.globals.as_ref()) {
             let global = buffer.borrow();
@@ -85,15 +128,11 @@ impl Session {
     ) -> Result<()> {
         let len = u32::try_from(size).map_err(|_| INVALID)?;
         let (buffer, offset) = self.locate(device)?;
-        if host.is_null() || size == 0 {
-            return Err(INVALID);
-        }
+        crate::reject_if(host.is_null() || size == 0, INVALID)?;
         let mut queue = self.queue.borrow_mut();
         if let Some(addr) = self.host.get(&(host as usize)) {
             let pinned = self.device.get(addr).ok_or(INVALID)?;
-            if std::ptr::eq(pinned, buffer) {
-                return Err(UNSUPPORTED);
-            }
+            crate::reject_if(std::ptr::eq(pinned, buffer), UNSUPPORTED)?;
             return if upload {
                 queue.copy(&mut buffer.borrow_mut(), offset, &pinned.borrow(), 0, len)
             } else {
@@ -195,20 +234,13 @@ pub extern "C" fn cuCtxSynchronize() -> i32 {
     current(|s| s.queue.borrow_mut().synchronize().map_err(error))
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuMemAlloc_v2(out: *mut u64, bytes: usize) -> i32 {
-    current(|s| {
-        if out.is_null() || bytes == 0 {
-            return Err(INVALID);
-        }
-        let buf = s.context.device_buffer(bytes).map_err(error)?;
-        let ptr = buf.gpu_address();
-        s.device.insert(ptr, RefCell::new(buf));
-        // SAFETY: the checked output receives an owned GPU address.
-        unsafe { out.write(ptr) };
-        Ok(())
-    })
-}
+session_query!(cuMemAlloc_v2(out: *mut u64, bytes: usize), out, |s| {
+    crate::reject_if(bytes == 0, INVALID)?;
+    let buf = s.context.device_buffer(bytes).map_err(error)?;
+    let ptr = buf.gpu_address();
+    s.device.insert(ptr, RefCell::new(buf));
+    ptr
+});
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuMemFree_v2(ptr: u64) -> i32 {
@@ -216,67 +248,38 @@ pub extern "C" fn cuMemFree_v2(ptr: u64) -> i32 {
         if ptr == 0 {
             return Ok(());
         }
-        if s.vmm.contains(ptr) || s.host.values().any(|&base| base == ptr) {
-            return Err(INVALID);
-        }
-        s.device
-            .remove(&ptr)
-            .ok_or(INVALID)?
-            .into_inner()
-            .free()
-            .map_err(error)
+        crate::reject_if(
+            s.vmm.contains(ptr) || s.host.values().any(|&base| base == ptr),
+            INVALID,
+        )?;
+        s.free_buffer(ptr)
     })
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuMemHostAlloc(out: *mut *mut c_void, bytes: usize, flags: u32) -> i32 {
-    current(|s| {
-        if out.is_null() || bytes == 0 {
-            return Err(INVALID);
-        }
-        if flags & !2 != 0 {
-            return Err(UNSUPPORTED);
-        }
-        let buf = s
-            .context
-            .allocate_shared(MemoryKind::PinnedHost, bytes)
-            .map_err(error)?;
-        let ptr = buf.cpu_address();
-        s.host.insert(ptr as usize, buf.gpu_address());
-        s.device.insert(buf.gpu_address(), RefCell::new(buf));
-        // SAFETY: caller owns the output. The registry retains the mapping.
-        unsafe { out.write(ptr) };
-        Ok(())
-    })
-}
+session_query!(cuMemHostAlloc(out: *mut *mut c_void, bytes: usize, flags: u32), out, |s| {
+    crate::reject_if(bytes == 0, INVALID)?;
+    crate::reject_if(flags & !2 != 0, UNSUPPORTED)?;
+    let buf = s
+        .context
+        .allocate_shared(MemoryKind::PinnedHost, bytes)
+        .map_err(error)?;
+    let ptr = buf.cpu_address();
+    s.host.insert(ptr as usize, buf.gpu_address());
+    s.device.insert(buf.gpu_address(), RefCell::new(buf));
+    ptr
+});
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuMemHostGetDevicePointer_v2(
-    out: *mut u64,
-    ptr: *mut c_void,
-    flags: u32,
-) -> i32 {
-    current(|s| {
-        if out.is_null() || flags != 0 {
-            return Err(INVALID);
-        }
-        let &address = s.host.get(&(ptr as usize)).ok_or(INVALID)?;
-        // SAFETY: caller owns the checked output.
-        unsafe { out.write(address) };
-        Ok(())
-    })
-}
+session_query!(cuMemHostGetDevicePointer_v2(out: *mut u64, ptr: *mut c_void, flags: u32), out, |s| {
+    crate::reject_if(flags != 0, INVALID)?;
+    let &address = s.host.get(&(ptr as usize)).ok_or(INVALID)?;
+    address
+});
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuMemFreeHost(ptr: *mut c_void) -> i32 {
     current(|s| {
         let address = s.host.remove(&(ptr as usize)).ok_or(INVALID)?;
-        s.device
-            .remove(&address)
-            .ok_or(INVALID)?
-            .into_inner()
-            .free()
-            .map_err(error)
+        s.free_buffer(address)
     })
 }
 

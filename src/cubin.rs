@@ -61,14 +61,13 @@ impl<'a> Elf<'a> {
         {
             return Err(Error::InvalidElf);
         }
-        if !matches!(word(data, 48)? & 0xff, 70 | 75) {
-            return Err(Error::Unsupported);
-        }
+        crate::reject_if(
+            !matches!(word(data, 48)? & 0xff, 70 | 75),
+            Error::Unsupported,
+        )?;
         let sections = region(data, offset(data, 40)?, half(data, 60)? * 64)?;
         let strings = region(sections, half(data, 62)? * 64, 64)?;
-        if word(strings, 4)? != 3 {
-            return Err(Error::InvalidElf);
-        }
+        crate::reject_if(word(strings, 4)? != 3, Error::InvalidElf)?;
         Ok(Self {
             data,
             sections,
@@ -161,9 +160,7 @@ impl<'a> Elf<'a> {
             }
             pairs.entry(sym).or_default()[kind] += 1;
         }
-        if pairs.values().any(|p| p[0] != p[1]) {
-            return Err(Error::Metadata);
-        }
+        crate::reject_if(pairs.values().any(|p| p[0] != p[1]), Error::Metadata)?;
         Ok(Globals { data, patches })
     }
 
@@ -175,9 +172,10 @@ impl<'a> Elf<'a> {
                 .get(word(header, 0)? as usize..)
                 .ok_or(Error::InvalidElf)?;
             if tail.starts_with(name.as_bytes()) && tail.get(name.len()) == Some(&0) {
-                if found.is_some() || word(header, 4)? != kind {
-                    return Err(Error::InvalidElf);
-                }
+                crate::reject_if(
+                    found.is_some() || word(header, 4)? != kind,
+                    Error::InvalidElf,
+                )?;
                 found = Some((index, word(header, 44)?, contents(self.data, header)?));
             }
         }
@@ -187,9 +185,7 @@ impl<'a> Elf<'a> {
 
 fn initialized_globals<'a>(elf: &Elf<'a>) -> Result<(usize, &'a [u8])> {
     let (index, _, data) = elf.section(".nv.global.init", 1)?;
-    if data.is_empty() {
-        return Err(Error::Metadata);
-    }
+    crate::reject_if(data.is_empty(), Error::Metadata)?;
     for h in elf.sections.as_chunks::<64>().0 {
         if matches!(word(h, 4)?, 4 | 9) && word(h, 44)? as usize == index {
             return Err(Error::Unsupported);
@@ -204,9 +200,7 @@ pub fn global<'a>(image: &'a [u8], name: &[u8]) -> Result<(&'a [u8], Range<usize
     let (index, data) = initialized_globals(&elf)?;
     let (_, _, symbols) = elf.section(".symtab", 2)?;
     let (_, _, strings) = elf.section(".strtab", 3)?;
-    if !symbols.len().is_multiple_of(24) {
-        return Err(Error::Metadata);
-    }
+    crate::reject_if(!symbols.len().is_multiple_of(24), Error::Metadata)?;
     for symbol in symbols.as_chunks::<24>().0 {
         if symbol[4] & 15 != 1 || half(symbol, 6)? != index {
             continue;
@@ -247,18 +241,17 @@ pub fn entries(data: &[u8]) -> Result<Vec<&str>> {
         initialized_globals(&elf)?;
     }
     names.sort_unstable();
-    if names.windows(2).any(|pair| pair[0] == pair[1]) {
-        return Err(Error::InvalidElf);
-    }
+    crate::reject_if(
+        names.windows(2).any(|pair| pair[0] == pair[1]),
+        Error::InvalidElf,
+    )?;
     Ok(names)
 }
 
 /// Preserve the original single-kernel probe's validation contract.
 pub fn single_entry(data: &[u8]) -> Result<&str> {
     let names = entries(data)?;
-    if names.len() != 1 {
-        return Err(Error::Unsupported);
-    }
+    crate::reject_if(names.len() != 1, Error::Unsupported)?;
     Kernel::parse(data, names[0])?;
     Ok(names[0])
 }
@@ -335,9 +328,7 @@ impl<'a> Kernel<'a> {
                         return Err(Error::Unsupported);
                     }
                     let size = offset(h, 32)?;
-                    if size > 49152 {
-                        return Err(Error::Unsupported);
-                    }
+                    crate::reject_if(size > 49152, Error::Unsupported)?;
                     shared = Some(size as u32);
                 }
                 _ => (),
@@ -357,9 +348,7 @@ impl<'a> Kernel<'a> {
             Err(Error::MissingSection) => &[][..],
             _ => return Err(Error::Unsupported),
         };
-        if bank.len() > 65536 {
-            return Err(Error::Unsupported);
-        }
+        crate::reject_if(bank.len() > 65536, Error::Unsupported)?;
         let (arguments, max_threads) = layout(info, bank.len())?;
         Ok(Self {
             text,
@@ -386,14 +375,10 @@ impl<'a> Kernel<'a> {
     /// Overlay little-endian argument bytes, preserving the bank template.
     /// Launch-specific reserved fields still need to be initialized separately.
     pub fn constant0(&self, values: &[&[u8]]) -> Result<Vec<u8>> {
-        if values.len() != self.arguments.len() {
-            return Err(Error::Arguments);
-        }
+        crate::reject_if(values.len() != self.arguments.len(), Error::Arguments)?;
         let mut bank = self.bank.to_vec();
         for (range, value) in self.arguments.iter().zip(values) {
-            if value.len() != range.len() {
-                return Err(Error::Arguments);
-            }
+            crate::reject_if(value.len() != range.len(), Error::Arguments)?;
             bank[range.clone()].copy_from_slice(value);
         }
         Ok(bank)
@@ -436,9 +421,10 @@ fn layout(mut info: &[u8], bank_size: usize) -> Result<(Vec<Range<usize>>, Optio
                 // bit 17, including aggregate arguments such as uint3.
                 let format = word(payload, 8)?;
                 let width = (format >> 18) as usize;
-                if format & 0x3ffff != 0x1f000 || width == 0 {
-                    return Err(Error::Unsupported);
-                }
+                crate::reject_if(
+                    format & 0x3ffff != 0x1f000 || width == 0,
+                    Error::Unsupported,
+                )?;
                 fields.push((half(payload, 4)?, half(payload, 6)?, width));
             }
             (_, 0x05 | 0x0a | 0x19 | 0x17) => return Err(Error::Metadata),
@@ -479,16 +465,15 @@ fn unpack(input: &[u8], expected: usize) -> Result<Vec<u8>> {
         }
         Ok(n)
     }
-    if expected == 0 || expected > 256 * 1024 * 1024 {
-        return Err(Error::Unsupported);
-    }
+    crate::reject_if(
+        expected == 0 || expected > 256 * 1024 * 1024,
+        Error::Unsupported,
+    )?;
     let mut out = Vec::new();
     let mut rest = input;
     while let Some(&token) = rest.split_off_first() {
         let n = length(&mut rest, token >> 4)?;
-        if n > expected - out.len() {
-            return Err(Error::InvalidElf);
-        }
+        crate::reject_if(n > expected - out.len(), Error::InvalidElf)?;
         out.extend_from_slice(rest.split_off(..n).ok_or(Error::InvalidElf)?);
         if rest.is_empty() {
             break;
@@ -503,9 +488,7 @@ fn unpack(input: &[u8], expected: usize) -> Result<Vec<u8>> {
             out.push(out[out.len() - distance]);
         }
     }
-    if out.len() != expected {
-        return Err(Error::InvalidElf);
-    }
+    crate::reject_if(out.len() != expected, Error::InvalidElf)?;
     Ok(out)
 }
 

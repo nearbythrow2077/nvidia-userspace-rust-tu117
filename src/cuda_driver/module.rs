@@ -6,7 +6,6 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 const INVALID_IMAGE: i32 = 200;
-const INVALID_HANDLE: i32 = 400;
 
 type GlobalStorage = Option<RefCell<Buffer>>;
 
@@ -101,9 +100,7 @@ impl Module {
             data
         } else {
             let source = std::str::from_utf8(&data).map_err(|_| INVALID_IMAGE)?;
-            if !source.trim_start().starts_with(".version") {
-                return Err(UNSUPPORTED);
-            }
+            crate::reject_if(!source.trim_start().starts_with(".version"), UNSUPPORTED)?;
             ptx::assemble_sm75(Path::new("/usr/bin/ptxas"), source, 3).map_err(|err| match err {
                 ptx::AssembleError::Rejected { .. } => 218,
                 _ => UNSUPPORTED,
@@ -121,7 +118,7 @@ impl Module {
             .into_iter()
             .map(|name| {
                 (
-                    NEXT.fetch_add(1, Ordering::Relaxed),
+                    new_id(),
                     Function {
                         name: name.to_owned(),
                         resident: None,
@@ -138,25 +135,18 @@ impl Module {
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuModuleLoad(out: *mut *mut c_void, file: *const c_char) -> i32 {
-    current(|session| {
-        if out.is_null() || file.is_null() {
-            return Err(INVALID);
-        }
-        // SAFETY: CUDA requires a readable NUL-terminated filename.
-        let file = unsafe { CStr::from_ptr(file) };
-        let module = Module::load(Path::new(OsStr::from_bytes(file.to_bytes())))?;
-        let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        session.modules.insert(id, module);
-        // SAFETY: checked caller output slot holds an opaque token.
-        unsafe { out.write(std::ptr::without_provenance_mut(id)) };
-        Ok(())
-    })
-}
+session_query!(cuModuleLoad(out: *mut Handle, file: *const c_char), out, |session| {
+    crate::reject_if(file.is_null(), INVALID)?;
+    // SAFETY: CUDA requires a readable NUL-terminated filename.
+    let file = unsafe { CStr::from_ptr(file) };
+    let module = Module::load(Path::new(OsStr::from_bytes(file.to_bytes())))?;
+    let id = new_id();
+    session.modules.insert(id, module);
+    std::ptr::without_provenance_mut(id)
+});
 
 #[unsafe(no_mangle)]
-pub extern "C" fn cuModuleUnload(handle: *mut c_void) -> i32 {
+pub extern "C" fn cuModuleUnload(handle: Handle) -> i32 {
     current(|session| {
         session
             .modules
@@ -166,32 +156,21 @@ pub extern "C" fn cuModuleUnload(handle: *mut c_void) -> i32 {
     })
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuModuleGetFunction(
-    out: *mut *mut c_void,
-    handle: *mut c_void,
-    name: *const c_char,
-) -> i32 {
-    current(|session| {
-        if out.is_null() || name.is_null() {
-            return Err(INVALID);
-        }
-        let module = session
-            .modules
-            .get(&(handle as usize))
-            .ok_or(INVALID_HANDLE)?;
-        // SAFETY: the caller supplies a NUL-terminated symbol name.
-        let requested = unsafe { CStr::from_ptr(name) }.to_bytes();
-        let (&id, _) = module
-            .functions
-            .iter()
-            .find(|(_, f)| f.name.as_bytes() == requested)
-            .ok_or(500)?;
-        // SAFETY: the output slot receives the same token for repeated lookup.
-        unsafe { out.write(std::ptr::without_provenance_mut(id)) };
-        Ok(())
-    })
-}
+session_query!(cuModuleGetFunction(out: *mut Handle, handle: Handle, name: *const c_char), out, |session| {
+    crate::reject_if(name.is_null(), INVALID)?;
+    let module = session
+        .modules
+        .get(&(handle as usize))
+        .ok_or(INVALID_HANDLE)?;
+    // SAFETY: the caller supplies a NUL-terminated symbol name.
+    let requested = unsafe { CStr::from_ptr(name) }.to_bytes();
+    let (&id, _) = module
+        .functions
+        .iter()
+        .find(|(_, f)| f.name.as_bytes() == requested)
+        .ok_or(500)?;
+    std::ptr::without_provenance_mut(id)
+});
 
 fn global_address(context: &Rc<Context>, storage: &mut GlobalStorage, data: &[u8]) -> Result<u64> {
     if storage.is_none() {
@@ -212,13 +191,11 @@ fn global_address(context: &Rc<Context>, storage: &mut GlobalStorage, data: &[u8
 pub unsafe extern "C" fn cuModuleGetGlobal_v2(
     ptr: *mut u64,
     size: *mut usize,
-    handle: *mut c_void,
+    handle: Handle,
     name: *const c_char,
 ) -> i32 {
     current(|s| {
-        if name.is_null() {
-            return Err(INVALID);
-        }
+        crate::reject_if(name.is_null(), INVALID)?;
         let module = s
             .modules
             .get_mut(&(handle as usize))
@@ -243,7 +220,7 @@ pub unsafe extern "C" fn cuModuleGetGlobal_v2(
 
 fn lookup_function(
     modules: &mut BTreeMap<usize, Module>,
-    function: *mut c_void,
+    function: Handle,
 ) -> Result<(&[u8], &mut Function, &mut GlobalStorage)> {
     // Both loaders allocate all function IDs under the registry lock,
     // immediately followed by the owning module ID. The first higher module
@@ -255,61 +232,44 @@ fn lookup_function(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn cuFuncSetAttribute(function: *mut c_void, attr: i32, value: i32) -> i32 {
+pub extern "C" fn cuFuncSetAttribute(function: Handle, attr: i32, value: i32) -> i32 {
     current(|session| {
         let (image, entry, _) = lookup_function(&mut session.modules, function)?;
-        if attr != 8 {
-            return Err(UNSUPPORTED);
-        }
+        crate::reject_if(attr != 8, UNSUPPORTED)?;
         let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
         let size = u32::try_from(value).map_err(|_| INVALID)?;
-        if size > 65536 - kernel.shared_bytes {
-            return Err(INVALID);
-        }
+        crate::reject_if(size > 65536 - kernel.shared_bytes, INVALID)?;
         entry.dynamic_limit = Some(size);
         Ok(())
     })
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuFuncGetAttribute(
-    out: *mut i32,
-    attr: i32,
-    function: *mut c_void,
-) -> i32 {
-    current(|session| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
-        let (image, entry, _) = lookup_function(&mut session.modules, function)?;
-        let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
-        let regs = i32::from(kernel.registers);
-        let value = match attr {
-            // Supported simple, unlinked TU117 kernels use bank zero and
-            // have no private frame or clusters.
-            0 => kernel
-                .max_threads
-                .unwrap_or(32 * resident_warps(kernel.registers)?) as i32,
-            1 => kernel.shared_bytes as i32,
-            2..=3 => 0,
-            4 => regs,
-            5 => i32::from(image[50]), // virtual architecture in e_flags
-            6 => i32::from(image[48]),
-            7 => 0, // default cache mode
-            8 => entry.dynamic_limit.unwrap_or(49152 - kernel.shared_bytes) as i32,
-            9 => -1, // default carveout
-            10..=15 => 0,
-            _ => return Err(UNSUPPORTED),
-        };
-        // SAFETY: CUDA requires a writable int output slot.
-        unsafe { out.write(value) };
-        Ok(())
-    })
-}
+session_query!(cuFuncGetAttribute(out: *mut i32, attr: i32, function: Handle), out, |session| {
+    let (image, entry, _) = lookup_function(&mut session.modules, function)?;
+    let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
+    let regs = i32::from(kernel.registers);
+    match attr {
+        // Supported simple, unlinked TU117 kernels use bank zero and
+        // have no private frame or clusters.
+        0 => kernel
+            .max_threads
+            .unwrap_or(32 * resident_warps(kernel.registers)?) as i32,
+        1 => kernel.shared_bytes as i32,
+        2..=3 => 0,
+        4 => regs,
+        5 => i32::from(image[50]), // virtual architecture in e_flags
+        6 => i32::from(image[48]),
+        7 => 0, // default cache mode
+        8 => entry.dynamic_limit.unwrap_or(49152 - kernel.shared_bytes) as i32,
+        9 => -1, // default carveout
+        10..=15 => 0,
+        _ => return Err(UNSUPPORTED),
+    }
+});
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuLaunchKernel(
-    function: *mut c_void,
+    function: Handle,
     gx: u32,
     gy: u32,
     gz: u32,
@@ -317,19 +277,15 @@ pub unsafe extern "C" fn cuLaunchKernel(
     by: u32,
     bz: u32,
     shared: u32,
-    stream: *mut c_void,
+    stream: Handle,
     params: *const *const u8,
     extra: *const *const u8,
 ) -> i32 {
     use crate::tu117_push::compute::{LOCAL_BYTES, SPAN_BYTES};
     current(|session| {
         session.streams.validate(stream)?;
-        if !extra.is_null() {
-            return Err(UNSUPPORTED);
-        }
-        if params.is_null() {
-            return Err(INVALID);
-        }
+        crate::reject_if(!extra.is_null(), UNSUPPORTED)?;
+        crate::reject_if(params.is_null(), INVALID)?;
         let (image, entry, storage) = lookup_function(&mut session.modules, function)?;
         if entry.resident.is_none() {
             let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| INVALID_IMAGE)?;
@@ -346,9 +302,7 @@ pub unsafe extern "C" fn cuLaunchKernel(
         {
             return Err(INVALID);
         }
-        if shared + static_bytes > 49152 {
-            return Err(UNSUPPORTED);
-        }
+        crate::reject_if(shared + static_bytes > 49152, UNSUPPORTED)?;
         let grid = Grid {
             blocks: [gx, gy, gz],
             threads: [bx, by, bz],
@@ -361,9 +315,7 @@ pub unsafe extern "C" fn cuLaunchKernel(
             // SAFETY: kernelParams must supply one readable cell of the
             // validated cubin width for each argument.
             let ptr = unsafe { params.add(index).read() };
-            if ptr.is_null() {
-                return Err(INVALID);
-            }
+            crate::reject_if(ptr.is_null(), INVALID)?;
             let value = unsafe { std::slice::from_raw_parts(ptr, range.len()) };
             resident.bank[range.clone()].copy_from_slice(value);
         }
@@ -403,83 +355,56 @@ pub unsafe extern "C" fn cuModuleGetLoadingMode(out: *mut i32) -> i32 {
 /// Read the version 1 wrapper declared by the installed fatbinary_section.h.
 /// The caller owns the complete input image and referenced payload.
 unsafe fn wrapped_image(code: *const u8) -> Result<Vec<u8>> {
-    if code.is_null() {
-        return Err(INVALID);
-    }
+    crate::reject_if(code.is_null(), INVALID)?;
     // SAFETY: code points to a valid image, possibly a CUDA wrapper.
     let tag = unsafe { code.cast::<u64>().read_unaligned() };
-    if tag != 0x0000_0001_4662_43b1 {
-        return Err(UNSUPPORTED);
-    }
+    crate::reject_if(tag != 0x0000_0001_4662_43b1, UNSUPPORTED)?;
     // SAFETY: wrapper member data follows the magic and version fields.
     let data = unsafe { code.add(8).cast::<*const u8>().read_unaligned() };
-    if data.is_null() {
-        return Err(INVALID_IMAGE);
-    }
+    crate::reject_if(data.is_null(), INVALID_IMAGE)?;
     // SAFETY: a fatbinary starts with a 16-byte container header.
     let header = unsafe { data.cast::<u64>().read_unaligned() };
-    if header != 0x0010_0001_ba55_ed50 {
-        return Err(UNSUPPORTED);
-    }
+    crate::reject_if(header != 0x0010_0001_ba55_ed50, UNSUPPORTED)?;
     let size = unsafe { data.add(8).cast::<u64>().read_unaligned() };
-    if size == 0 || size > 1 << 30 {
-        return Err(INVALID_IMAGE);
-    }
+    crate::reject_if(size == 0 || size > 1 << 30, INVALID_IMAGE)?;
     // SAFETY: the CUDA loader contract requires a complete input through
     // header + declared size. The selected ELF is copied before return.
     let payload = unsafe { std::slice::from_raw_parts(data.add(16), size as usize) };
     cubin::sm75_image(payload).map_err(|_| UNSUPPORTED)
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuLibraryLoadData(
-    out: *mut *mut c_void,
+session_query!(cuLibraryLoadData(
+    out: *mut Handle,
     code: *const u8,
     _jit: *const i32,
-    _jit_values: *const *mut c_void,
+    _jit_values: *const Handle,
     njit: u32,
     options: *const i32,
-    _values: *const *mut c_void,
+    _values: *const Handle,
     nopts: u32,
-) -> i32 {
-    current(|s| {
-        if out.is_null() || (nopts != 0 && options.is_null()) {
-            return Err(INVALID);
-        }
-        // CU_LIBRARY_BINARY_IS_PRESERVED is a lifetime hint. Copy either way.
-        if njit != 0 || nopts > 1 || (nopts == 1 && unsafe { options.read() } != 1) {
-            return Err(UNSUPPORTED);
-        }
-        // SAFETY: the driver ABI requires code to be a valid image.
-        let module = Module::from_image(unsafe { wrapped_image(code) }?)?;
-        let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        let library = NEXT.fetch_add(1, Ordering::Relaxed);
-        s.modules.insert(id, module);
-        s.libraries.insert(library, id);
-        // SAFETY: checked writable library handle slot.
-        unsafe { out.write(std::ptr::without_provenance_mut(library)) };
-        Ok(())
-    })
-}
+), out, |s| {
+    crate::reject_if(nopts != 0 && options.is_null(), INVALID)?;
+    // CU_LIBRARY_BINARY_IS_PRESERVED is a lifetime hint. Copy either way.
+    if njit != 0 || nopts > 1 || (nopts == 1 && unsafe { options.read() } != 1) {
+        return Err(UNSUPPORTED);
+    }
+    // SAFETY: the driver ABI requires code to be a valid image.
+    let module = Module::from_image(unsafe { wrapped_image(code) }?)?;
+    let id = new_id();
+    let library = new_id();
+    s.modules.insert(id, module);
+    s.libraries.insert(library, id);
+    std::ptr::without_provenance_mut(library)
+});
+
+session_query!(cuLibraryGetModule(out: *mut Handle, library: Handle), out, |s| {
+    let &id = s.libraries.get(&(library as usize)).ok_or(INVALID_HANDLE)?;
+    crate::reject_if(!s.modules.contains_key(&id), INVALID_HANDLE)?;
+    std::ptr::without_provenance_mut(id)
+});
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuLibraryGetModule(out: *mut *mut c_void, library: *mut c_void) -> i32 {
-    current(|s| {
-        if out.is_null() {
-            return Err(INVALID);
-        }
-        let &id = s.libraries.get(&(library as usize)).ok_or(INVALID_HANDLE)?;
-        if !s.modules.contains_key(&id) {
-            return Err(INVALID_HANDLE);
-        }
-        // SAFETY: checked writable module handle slot.
-        unsafe { out.write(std::ptr::without_provenance_mut(id)) };
-        Ok(())
-    })
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn cuLibraryUnload(library: *mut c_void) -> i32 {
+pub extern "C" fn cuLibraryUnload(library: Handle) -> i32 {
     current(|s| {
         let id = s
             .libraries
@@ -497,41 +422,34 @@ fn resident_warps(registers: u8) -> Result<u32> {
     Ok((4 * 16384u32.checked_div(per_warp).ok_or(INVALID_IMAGE)?).min(32))
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(
+session_query!(cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(
     out: *mut i32,
-    function: *mut c_void,
+    function: Handle,
     block: i32,
     dynamic: usize,
     flags: u32,
-) -> i32 {
-    current(|session| {
-        if out.is_null() || block <= 0 || flags > 1 {
-            return Err(INVALID);
-        }
-        let (image, entry, _) = lookup_function(&mut session.modules, function)?;
-        let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
-        let limit = entry.dynamic_limit.unwrap_or(49152 - kernel.shared_bytes);
-        let count = if dynamic > limit as usize {
-            0
-        } else {
-            let shared = (kernel.shared_bytes + dynamic as u32).next_multiple_of(256);
-            let warps = (block as u32).div_ceil(32);
-            let blocks = resident_warps(kernel.registers)? / warps;
-            blocks
-                .min(16)
-                .min(65536u32.checked_div(shared).unwrap_or(16))
-        };
-        // SAFETY: CUDA requires a writable block count slot.
-        unsafe { out.write(count as i32) };
-        Ok(())
-    })
-}
+), out, |session| {
+    crate::reject_if(block <= 0 || flags > 1, INVALID)?;
+    let (image, entry, _) = lookup_function(&mut session.modules, function)?;
+    let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
+    let limit = entry.dynamic_limit.unwrap_or(49152 - kernel.shared_bytes);
+    let count = if dynamic > limit as usize {
+        0
+    } else {
+        let shared = (kernel.shared_bytes + dynamic as u32).next_multiple_of(256);
+        let warps = (block as u32).div_ceil(32);
+        let blocks = resident_warps(kernel.registers)? / warps;
+        blocks
+            .min(16)
+            .min(65536u32.checked_div(shared).unwrap_or(16))
+    };
+    count as i32
+});
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cuOccupancyMaxActiveBlocksPerMultiprocessor(
     out: *mut i32,
-    function: *mut c_void,
+    function: Handle,
     block: i32,
     dynamic: usize,
 ) -> i32 {

@@ -49,9 +49,7 @@ impl Grid {
         {
             return Err(EncodeError::Alignment);
         }
-        if fence == 0 || fence >= 1 << 40 {
-            return Err(EncodeError::Address);
-        }
+        crate::reject_if(fence == 0 || fence >= 1 << 40, EncodeError::Address)?;
         let mut q = [0; 64];
         // Group 63, global caching, release0. Invalidate texture and shader data.
         q[4] = 63 | (1 << 6) | (1 << 10);
@@ -82,13 +80,9 @@ impl Grid {
         q[32] = self.constant as u32;
         q[33] = (self.constant >> 32) as u32 | (1 << 18) | (self.constant_bytes.div_ceil(16) << 19);
         if let Some((address, size)) = self.constant2 {
-            if !(1..=65536).contains(&size) {
-                return Err(EncodeError::Length);
-            }
+            crate::reject_if(!(1..=65536).contains(&size), EncodeError::Length)?;
             check_range(address, size)?;
-            if !address.is_multiple_of(256) {
-                return Err(EncodeError::Alignment);
-            }
+            crate::reject_if(!address.is_multiple_of(256), EncodeError::Alignment)?;
             q[20] |= 1 << 2;
             q[36] = address as u32;
             q[37] = (address >> 32) as u32 | (size.div_ceil(16) << 19);
@@ -135,12 +129,11 @@ impl PushBuffer {
     pub fn compute_setup(&mut self, local: u64, span: u64) -> Result<(), EncodeError> {
         check_range(local, LOCAL_BYTES)?;
         check_range(span, SPAN_BYTES)?;
-        if span + u64::from(SPAN_BYTES) > 1 << 40 {
-            return Err(EncodeError::Address);
-        }
-        if local & 0xffff != 0 || span & 0xffff != 0 {
-            return Err(EncodeError::Alignment);
-        }
+        crate::reject_if(span + u64::from(SPAN_BYTES) > 1 << 40, EncodeError::Address)?;
+        crate::reject_if(
+            local & 0xffff != 0 || span & 0xffff != 0,
+            EncodeError::Alignment,
+        )?;
         let split = |v: u64| [(v >> 32) as u32, v as u32];
         self.method(COMPUTE, 0x2a0, &split(SHARED_WINDOW));
         self.method(COMPUTE, 0x310, &[0x703]);
@@ -156,12 +149,8 @@ impl PushBuffer {
 
     /// C5C0 report semaphore, four-word release after the inline descriptor.
     pub fn report_grid(&mut self, address: u64) -> Result<(), EncodeError> {
-        if address == 0 || address >= 1 << 40 {
-            return Err(EncodeError::Address);
-        }
-        if !address.is_multiple_of(16) {
-            return Err(EncodeError::Alignment);
-        }
+        crate::reject_if(address == 0 || address >= 1 << 40, EncodeError::Address)?;
+        crate::reject_if(!address.is_multiple_of(16), EncodeError::Alignment)?;
         self.method(
             COMPUTE,
             0x1b00,
@@ -172,9 +161,7 @@ impl PushBuffer {
 
     pub fn inline_grid(&mut self, address: u64, descriptor: &[u32; 64]) -> Result<(), EncodeError> {
         check_range(address, 256)?;
-        if address & 255 != 0 {
-            return Err(EncodeError::Alignment);
-        }
+        crate::reject_if(address & 255 != 0, EncodeError::Alignment)?;
         self.method(COMPUTE, 0x1698, &[0x1000]);
         self.method(COMPUTE, 0x1698, &[1]);
         let mut inline = [0; 66];
