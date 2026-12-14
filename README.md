@@ -2,9 +2,12 @@
 
 This project contains a runnable reconstruction of selected host-side NVIDIA driver routines from the **595.99.02** reference release. REA supplied static binary evidence; direct calls to the original libraries supplied the behavioral oracle. The Rust library has its own name, `libnvidia_userspace_re.so`.
 
-The **0.3.0 development tree covers 41 native exports**, including NVML lifecycle, identity, lookup, process-name, framebuffer-memory, BAR1-memory, GPU-temperature, performance-state, clock and utilization queries. Initialization allocates a kernel Resource Manager client. Memory and telemetry queries create and retain device/subdevice objects and read live kernel data; shutdown releases the owned objects. Its independent Rust backend does not load NVIDIA's userspace libraries. **Full one-to-one parity remains unachieved.** Rendering, video encoding, most telemetry and full device management remain unimplemented. A [separate CUDA target](#cuda-export-status) runs scoped GPU workloads on TU117. Installing this library under NVIDIA library names would not provide a working replacement driver.
+The **0.4.0 default build covers 41 native exports**, including NVML lifecycle, identity, lookup, process-name, framebuffer-memory, BAR1-memory, GPU-temperature, performance-state, clock and utilization queries. Initialization allocates a kernel Resource Manager client. Memory and telemetry queries create and retain device/subdevice objects and read live kernel data; shutdown releases the owned objects. Its independent Rust backend does not load NVIDIA's userspace libraries. **Full one-to-one parity remains unachieved.** Rendering, video encoding, most telemetry and full device management remain unimplemented. A [separate CUDA target](#cuda-export-status) runs scoped GPU workloads on TU117. Installing this library under NVIDIA library names would not provide a working replacement driver.
 
-The published **v0.2.0 `.deb` contains the validated 34-export RM/memory build**. The checked-in `bin/` artifacts capture the later temperature and performance-state build. Build from source to use the clock and utilization APIs and the updated RM syscall retry policy. The [parity ledger](evidence/parity/performance-595.99.02/CHECKLIST.md) covers the performance-state build.
+[Release v0.4.0](https://github.com/nearbythrow2077/nvidia-userspace-rust-tu117/releases/tag/v0.4.0)
+provides the default Debian package and a separate experimental TU117 CUDA archive.
+Use the CUDA archive or the [source launcher](#cuda-export-status) for Falcon.
+The checked-in `bin/` artifacts are historical builds.
 
 ## Build and run
 
@@ -65,7 +68,7 @@ Build from a clean source checkout without root or network access:
 ```sh
 python3 packaging/build_deb.py
 python3 packaging/verify_deb.py \
-  --package dist/0.3.0/nvidia-userspace-re_0.3.0-1_amd64.deb \
+  --package dist/0.4.0/nvidia-userspace-re_0.4.0-1_amd64.deb \
   --outdir /tmp/nvrs-deb-check-new --with-live --with-regressions
 ```
 
@@ -80,9 +83,8 @@ compiles against the extracted header, and runs the relocated demos. It does
 not install the package or change the host package database. The package verifier
 writes a validation report. Use `--allow-dirty` for local packaging development.
 
-The development builder writes into `dist/<upstream-version>/`, keeping local
-0.3.0 builds separate from builds made from the v0.2.0 source tag. That tag
-contains RM/memory support; temperature/performance queries and recovered retries are currently development source. No full-parity release is claimed.
+The builder writes into `dist/<upstream-version>/`. The Debian package
+contains the private library and demos. It leaves system CUDA files untouched.
 
 ## Before/after benchmark
 
