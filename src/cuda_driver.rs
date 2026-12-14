@@ -39,6 +39,7 @@ struct Session {
     modules: BTreeMap<usize, module::Module>,
     libraries: BTreeMap<usize, usize>,
     scratch: Option<Buffer>,
+    staging: RefCell<Option<Buffer>>,
     streams: streams::Streams,
     vmm: vmm::Arena,
     storage: BTreeMap<usize, tables::Entry>,
@@ -100,25 +101,46 @@ impl Session {
             }
             .map_err(error);
         }
-        let mut staging = self
-            .context
-            .allocate(MemoryKind::PinnedHost, size)
-            .map_err(error)?;
+        // One private, cached system-memory mapping per synchronous session.
+        // Keep large model uploads transient so they cannot pin GiBs at rest.
+        const CACHE_LIMIT: usize = 1 << 20;
+        let cached = size <= CACHE_LIMIT;
+        let mut staging = match cached.then(|| self.staging.take()).flatten() {
+            Some(buf) if buf.len_bytes() >= size => buf,
+            _ => self
+                .context
+                .allocate_shared(
+                    MemoryKind::PinnedHost,
+                    if cached {
+                        size.next_power_of_two().max(65536)
+                    } else {
+                        size
+                    },
+                )
+                .map_err(error)?,
+        };
+        let ptr = staging.cpu_address().cast::<u8>();
         if upload {
-            // SAFETY: cuMemcpyHtoD_v2 requires size readable host bytes.
-            let bytes = unsafe { std::slice::from_raw_parts(host.cast::<u8>(), size) };
-            staging.write(0, bytes).map_err(error)?;
+            // SAFETY: staging owns at least size cached, CPU-mapped bytes.
+            // The caller supplies a readable range distinct from this private
+            // mapping. No DMA is in flight when a cached buffer is reused.
+            unsafe { std::ptr::copy_nonoverlapping(host.cast::<u8>(), ptr, size) };
             queue
                 .copy(&mut buffer.borrow_mut(), offset, &staging, 0, len)
-                .map_err(error)
+                .map_err(error)?;
         } else {
             queue
                 .copy(&mut staging, 0, &buffer.borrow(), offset, len)
                 .map_err(error)?;
-            // SAFETY: cuMemcpyDtoH_v2 requires size writable host bytes.
-            let bytes = unsafe { std::slice::from_raw_parts_mut(host.cast::<u8>(), size) };
-            staging.read(0, bytes).map_err(error)
+            // SAFETY: the copy fence has completed. The caller provides a
+            // disjoint writable range and the staging allocation remains live.
+            unsafe { std::ptr::copy_nonoverlapping(ptr, host.cast::<u8>(), size) };
         }
+        // Early errors, in particular timeout, never put a buffer back.
+        if cached {
+            self.staging.replace(Some(staging));
+        }
+        Ok(())
     }
 }
 
