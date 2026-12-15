@@ -145,7 +145,7 @@ pub extern "C" fn cuCtxSetCurrent(handle: Handle) -> i32 {
     })
 }
 
-session_query!(cuCtxGetDevice(out: *mut i32), out, |_| {
+driver_query!(current, cuCtxGetDevice(out: *mut i32), out, |_| {
     0
 });
 

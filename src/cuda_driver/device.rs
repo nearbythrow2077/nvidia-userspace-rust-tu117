@@ -33,8 +33,11 @@ unsafe fn device_output<T>(
     query: impl FnOnce(&ContextDevice) -> Result<T>,
 ) -> i32 {
     status(device(ordinal).and_then(|dev| {
+        crate::reject_if(out.is_null(), INVALID)?;
+        let value = query(dev)?;
         // SAFETY: each caller forwards the matching C output slot.
-        unsafe { publish(out, || query(dev)) }
+        unsafe { out.write(value) };
+        Ok(())
     }))
 }
 
@@ -42,11 +45,9 @@ unsafe fn device_output<T>(
 pub unsafe extern "C" fn cuDeviceTotalMem_v2(out: *mut usize, ordinal: i32) -> i32 {
     // SAFETY: size_t output.
     unsafe {
-        device_output(
-            ordinal,
-            out,
-            |d| Ok(d.heap_bytes().map_err(error)? as usize),
-        )
+        device_output(ordinal, out, |d| {
+            d.heap_bytes().map(|v| v as usize).map_err(error)
+        })
     }
 }
 

@@ -180,25 +180,27 @@ impl CopyQueue<'_> {
         let mut pb = self.begin()?;
         // These channel methods depend only on the scratch mapping. Copy
         // submissions bind a different subchannel and leave them untouched.
-        let state = self.buffer.context.submission.as_ref().unwrap();
+        let state = self.state();
         if state.compute_span.get() != Some(span) {
             pb.compute_setup(local, span)?;
         }
         pb.inline_grid(qmd, &descriptor)?;
         pb.report_grid(completion + 16)?;
         self.submit(pb, true)?;
+        self.state().compute_span.set(Some(span));
+        Ok(())
+    }
+
+    fn state(&self) -> &Submission {
         self.buffer
             .context
             .submission
             .as_ref()
-            .unwrap()
-            .compute_span
-            .set(Some(span));
-        Ok(())
+            .expect("copy queue owns a submission channel")
     }
 
     fn begin(&self) -> Result<PushBuffer> {
-        let state = self.buffer.context.submission.as_ref().unwrap();
+        let state = self.state();
         crate::reject_if(state.pending.get(), ContextError::Timeout)?;
         let mut pb = PushBuffer::default();
         if !state.bound.get() {
@@ -230,16 +232,10 @@ impl CopyQueue<'_> {
                 pb.words().len(),
             );
         }
-        let ring = self
-            .buffer
-            .context
-            .cpu
-            .as_ref()
-            .unwrap()
-            .ptr
-            .cast::<u8>()
-            .as_ptr();
-        let state = self.buffer.context.submission.as_ref().unwrap();
+        let context = &self.buffer.context;
+        let ring = context.ring_ptr();
+        let state = context.submission.as_ref().unwrap();
+
         let mmio = state.mmio.ptr.cast::<u8>().as_ptr();
         let next = (put + 1) % RING_ENTRIES;
         state.pending.set(true);

@@ -146,57 +146,33 @@ pub static ERROR_TABLE: &[(i32, &CStr, &CStr)] = &[
     (999, c"CUDA_ERROR_UNKNOWN", c"unknown error"),
 ];
 
-/// Resolve an error name without any CUDA initialization or device access.
-pub fn error_name(code: i32) -> Option<&'static CStr> {
-    ERROR_TABLE
-        .binary_search_by_key(&code, |entry| entry.0)
-        .ok()
-        .map(|i| ERROR_TABLE[i].1)
-}
+// Both lookups use the same sorted dictionary without initializing CUDA.
+macro_rules! error_lookup {
+    ($lookup:ident, $export:ident, $field:tt) => {
+        pub fn $lookup(code: i32) -> Option<&'static CStr> {
+            let index = ERROR_TABLE
+                .binary_search_by_key(&code, |entry| entry.0)
+                .ok()?;
+            Some(ERROR_TABLE[index].$field)
+        }
 
-/// Resolve an error description without any CUDA initialization or device access.
-pub fn error_message(code: i32) -> Option<&'static CStr> {
-    ERROR_TABLE
-        .binary_search_by_key(&code, |entry| entry.0)
-        .ok()
-        .map(|i| ERROR_TABLE[i].2)
+        /// # Safety
+        /// A non-null output must be writable and aligned for one pointer.
+        /// The returned string is read-only and has static lifetime.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn $export(code: i32, output: *mut *const c_char) -> i32 {
+            if output.is_null() {
+                return 1;
+            }
+            let value = $lookup(code);
+            // SAFETY: caller supplies a pointer slot, cleared for unknown codes.
+            unsafe { output.write(value.map_or(std::ptr::null(), CStr::as_ptr)) };
+            i32::from(value.is_none())
+        }
+    };
 }
-
-/// Reconstructed unhooked `cuGetErrorName` lookup path.
-///
-/// # Safety
-/// A non-null `output` must point to writable, properly aligned storage for one
-/// pointer. The returned string pointer is read-only and has static lifetime.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuGetErrorName(code: i32, output: *mut *const c_char) -> i32 {
-    if output.is_null() {
-        return 1;
-    }
-    let value = error_name(code);
-    // SAFETY: The caller supplies writable pointer storage by the ABI contract.
-    unsafe {
-        output.write(value.map_or(std::ptr::null(), CStr::as_ptr));
-    }
-    if value.is_some() { 0 } else { 1 }
-}
-
-/// Reconstructed unhooked `cuGetErrorString` lookup path.
-///
-/// # Safety
-/// A non-null `output` must point to writable, properly aligned storage for one
-/// pointer. The returned string pointer is read-only and has static lifetime.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuGetErrorString(code: i32, output: *mut *const c_char) -> i32 {
-    if output.is_null() {
-        return 1;
-    }
-    let value = error_message(code);
-    // SAFETY: The caller supplies writable pointer storage by the ABI contract.
-    unsafe {
-        output.write(value.map_or(std::ptr::null(), CStr::as_ptr));
-    }
-    if value.is_some() { 0 } else { 1 }
-}
+error_lookup!(error_name, cuGetErrorName, 1);
+error_lookup!(error_message, cuGetErrorString, 2);
 
 /// Reconstructed unhooked `cuDriverGetVersion` metadata path.
 ///

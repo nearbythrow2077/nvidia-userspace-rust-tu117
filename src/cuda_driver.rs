@@ -1,13 +1,13 @@
 //! Synchronous TU117 Driver API subset. Only current bindings are thread-local.
 //! All exported raw pointers follow the CUDA C caller's lifetime contract.
-// Single-output Driver APIs all acquire the current session before
+// Single-output Driver APIs check initialization or the current context before
 // validating out. Only the output write needs an unsafe block here.
 // Keep input pointer checks and reads explicit in each implementation.
-macro_rules! session_query {
-    ($name:ident($($arg:ident: $ty:ty),* $(,)?), $out:ident, |$session:pat_param| $body:block) => {
+macro_rules! driver_query {
+    ($scope:ident, $name:ident($($arg:ident: $ty:ty),* $(,)?), $out:ident, |$session:pat_param| $body:block) => {
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $name($($arg: $ty),*) -> i32 {
-            current(|$session| {
+            $scope(|$session| {
                 if $out.is_null() { return Err(INVALID); }
                 let value = $body;
                 // SAFETY: the CUDA caller provides a writable slot of the declared type.
@@ -54,14 +54,8 @@ fn new_id() -> usize {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-// Check the output before any side effects and never write it on failure.
-// SAFETY: out must be null or a writable, aligned C slot of the declared type.
-unsafe fn publish<T>(out: *mut T, query: impl FnOnce() -> Result<T>) -> Result<()> {
-    crate::reject_if(out.is_null(), INVALID)?;
-    let value = query()?;
-    // SAFETY: the ABI caller provides the checked slot.
-    unsafe { out.write(value) };
-    Ok(())
+fn initialized(query: impl FnOnce(&ContextDevice) -> Result<()>) -> i32 {
+    status(DEVICE.get().ok_or(NOT_INITIALIZED).and_then(query))
 }
 
 struct Session {
@@ -199,42 +193,20 @@ pub extern "C" fn cuInit(flags: u32) -> i32 {
     0
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuDeviceGetCount(count: *mut i32) -> i32 {
-    if DEVICE.get().is_none() {
-        return NOT_INITIALIZED;
-    }
-    if count.is_null() {
-        return INVALID;
-    }
-    // SAFETY: the caller supplies writable output. This backend exposes
-    // only the single TU117 successfully opened and registered by cuInit.
-    unsafe { count.write(1) };
-    0
-}
+// This backend exposes the single TU117 opened by cuInit.
+driver_query!(initialized, cuDeviceGetCount(count: *mut i32), count, |_| { 1 });
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuDeviceGet(out: *mut i32, ordinal: i32) -> i32 {
-    if DEVICE.get().is_none() {
-        return NOT_INITIALIZED;
-    }
-    if out.is_null() {
-        return INVALID;
-    }
-    if ordinal != 0 {
-        return BAD_DEVICE;
-    }
-    // SAFETY: caller owns the checked output slot.
-    unsafe { out.write(ordinal) };
-    0
-}
+driver_query!(initialized, cuDeviceGet(out: *mut i32, ordinal: i32), out, |_| {
+    crate::reject_if(ordinal != 0, BAD_DEVICE)?;
+    ordinal
+});
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cuCtxSynchronize() -> i32 {
     current(|s| s.queue.borrow_mut().synchronize().map_err(error))
 }
 
-session_query!(cuMemAlloc_v2(out: *mut u64, bytes: usize), out, |s| {
+driver_query!(current, cuMemAlloc_v2(out: *mut u64, bytes: usize), out, |s| {
     crate::reject_if(bytes == 0, INVALID)?;
     let buf = s.context.device_buffer(bytes).map_err(error)?;
     let ptr = buf.gpu_address();
@@ -256,7 +228,7 @@ pub extern "C" fn cuMemFree_v2(ptr: u64) -> i32 {
     })
 }
 
-session_query!(cuMemHostAlloc(out: *mut *mut c_void, bytes: usize, flags: u32), out, |s| {
+driver_query!(current, cuMemHostAlloc(out: *mut *mut c_void, bytes: usize, flags: u32), out, |s| {
     crate::reject_if(bytes == 0, INVALID)?;
     crate::reject_if(flags & !2 != 0, UNSUPPORTED)?;
     let buf = s
@@ -269,7 +241,7 @@ session_query!(cuMemHostAlloc(out: *mut *mut c_void, bytes: usize, flags: u32), 
     ptr
 });
 
-session_query!(cuMemHostGetDevicePointer_v2(out: *mut u64, ptr: *mut c_void, flags: u32), out, |s| {
+driver_query!(current, cuMemHostGetDevicePointer_v2(out: *mut u64, ptr: *mut c_void, flags: u32), out, |s| {
     crate::reject_if(flags != 0, INVALID)?;
     let &address = s.host.get(&(ptr as usize)).ok_or(INVALID)?;
     address
