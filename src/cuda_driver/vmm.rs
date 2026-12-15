@@ -107,27 +107,16 @@ unsafe fn property(prop: *const [u32; 4]) -> Result<()> {
     Ok(())
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuMemGetAllocationGranularity(
-    out: *mut usize,
-    prop: *const [u32; 4],
-    option: u32,
-) -> i32 {
-    if DEVICE.get().is_none() {
-        return NOT_INITIALIZED;
-    }
-    if out.is_null() || option > 1 {
-        return INVALID;
-    }
-    // SAFETY: caller supplies a property record and a size_t output.
-    if let Err(e) = unsafe { property(prop) } {
-        return e;
-    }
-    unsafe { out.write(PAGE) };
-    0
-}
+driver_query!(initialized, cuMemGetAllocationGranularity(
+    out: *mut usize, prop: *const [u32; 4], option: u32,
+), out, |_| {
+    crate::reject_if(option > 1, INVALID)?;
+    // SAFETY: caller supplies a property record.
+    unsafe { property(prop) }?;
+    PAGE
+});
 
-session_query!(cuMemAddressReserve(
+driver_query!(current, cuMemAddressReserve(
     out: *mut u64,
     bytes: usize,
     align: usize,
@@ -153,7 +142,7 @@ pub extern "C" fn cuMemAddressFree(base: u64, bytes: usize) -> i32 {
     })
 }
 
-session_query!(cuMemCreate(out: *mut u64, bytes: usize, prop: *const [u32; 4], flags: u64), out, |s| {
+driver_query!(current, cuMemCreate(out: *mut u64, bytes: usize, prop: *const [u32; 4], flags: u64), out, |s| {
     crate::reject_if(flags != 0 || bytes == 0 || !bytes.is_multiple_of(PAGE), INVALID)?;
     // SAFETY: caller owns property record and handle output slot.
     unsafe { property(prop) }?;

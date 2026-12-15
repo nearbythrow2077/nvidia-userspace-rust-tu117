@@ -224,13 +224,11 @@ impl Context {
                 super::MapKind::Memory(kind),
             )?);
         }
-        if placement == Placement::Physical {
-            drop(rm);
-            return Ok(allocation);
+        if placement != Placement::Physical {
+            create_range(allocation.context.uvm(), base, size)?;
+            allocation.has_range = true;
+            map_range(allocation.context.uvm(), &rm, owner, handle, base, size)?;
         }
-        create_range(allocation.context.uvm(), base, size)?;
-        allocation.has_range = true;
-        map_range(allocation.context.uvm(), &rm, owner, handle, base, size)?;
         drop(rm);
         Ok(allocation)
     }
@@ -274,19 +272,26 @@ impl Allocation<'_> {
             !self.has_range || self.base < END,
             ContextError::InvalidSize,
         )?;
-        if self
+        self.unmap()?;
+        self.base = 0;
+        Ok(())
+    }
+
+    // The VA and RM handle must remain live while the channel is pending
+    // or UVM still owns the mapping. Explicit unmap keeps the backing.
+    fn unmap(&mut self) -> Result<()> {
+        let pending = self
             .context
             .submission
             .as_ref()
-            .is_some_and(|s| s.pending.get())
-        {
-            return Err(ContextError::Timeout);
+            .is_some_and(|s| s.pending.get());
+        crate::reject_if(pending, ContextError::Timeout)?;
+        if self.has_range {
+            let mut params = Packet::<16>::zeroed();
+            params.u64(0, self.base);
+            uvm(self.context.uvm(), 0x22, &mut params, 8)?;
+            self.has_range = false;
         }
-        let mut params = Packet::<16>::zeroed();
-        params.u64(0, self.base);
-        uvm(self.context.uvm(), 0x22, &mut params, 8)?;
-        self.base = 0;
-        self.has_range = false;
         Ok(())
     }
 
@@ -385,31 +390,14 @@ impl Allocation<'_> {
             return Ok(());
         }
         self.released = true;
-        if self
-            .context
-            .submission
-            .as_ref()
-            .is_some_and(|s| s.pending.get())
-        {
+        if let Err(error) = self.unmap() {
+            // Hold the reservation and defer RM teardown until UVM closes.
             if let Some(handle) = self.handle.take() {
                 self.context.deferred.borrow_mut().push(handle);
             }
-            return Err(ContextError::Timeout);
+            return Err(error);
         }
-        if self.has_range {
-            let mut params = Packet::<16>::zeroed();
-            params.u64(0, self.base);
-            // Keep the VA reserved on failure, even if the caller drops us.
-            if let Err(error) = uvm(self.context.uvm(), 0x22, &mut params, 8) {
-                // UVM may still hold the mapping. Defer RM teardown until
-                // the context closes its UVM fds.
-                if let Some(handle) = self.handle.take() {
-                    self.context.deferred.borrow_mut().push(handle);
-                }
-                return Err(error);
-            }
-            self.has_range = false;
-        }
+
         drop(self.cpu.take());
         if let Some(handle) = self.handle {
             let owner = &self.context.owner;

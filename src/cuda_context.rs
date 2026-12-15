@@ -518,10 +518,14 @@ impl Context {
         USERD_OFFSET
     }
 
+    fn ring_ptr(&self) -> *mut u8 {
+        let mapping = self.cpu.as_ref().expect("initialized context owns USERD");
+        mapping.ptr.as_ptr().cast()
+    }
+
     /// Read the GPFIFO GET and PUT words from the mapped Turing USERD.
     pub fn gpfifo_indices(&self) -> (u32, u32) {
-        let mapping = self.cpu.as_ref().expect("initialized context owns USERD");
-        let userd = mapping.ptr.as_ptr().cast::<u8>();
+        let userd = self.ring_ptr();
         // SAFETY: clc46f puts GET and PUT at aligned offsets 0x88 and 0x8c.
         // Both words are in the mapped allocation for the lifetime of self.
         unsafe {

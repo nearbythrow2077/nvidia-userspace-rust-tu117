@@ -135,7 +135,7 @@ impl Module {
     }
 }
 
-session_query!(cuModuleLoad(out: *mut Handle, file: *const c_char), out, |session| {
+driver_query!(current, cuModuleLoad(out: *mut Handle, file: *const c_char), out, |session| {
     crate::reject_if(file.is_null(), INVALID)?;
     // SAFETY: CUDA requires a readable NUL-terminated filename.
     let file = unsafe { CStr::from_ptr(file) };
@@ -156,7 +156,7 @@ pub extern "C" fn cuModuleUnload(handle: Handle) -> i32 {
     })
 }
 
-session_query!(cuModuleGetFunction(out: *mut Handle, handle: Handle, name: *const c_char), out, |session| {
+driver_query!(current, cuModuleGetFunction(out: *mut Handle, handle: Handle, name: *const c_char), out, |session| {
     crate::reject_if(name.is_null(), INVALID)?;
     let module = session
         .modules
@@ -244,7 +244,7 @@ pub extern "C" fn cuFuncSetAttribute(function: Handle, attr: i32, value: i32) ->
     })
 }
 
-session_query!(cuFuncGetAttribute(out: *mut i32, attr: i32, function: Handle), out, |session| {
+driver_query!(current, cuFuncGetAttribute(out: *mut i32, attr: i32, function: Handle), out, |session| {
     let (image, entry, _) = lookup_function(&mut session.modules, function)?;
     let kernel = cubin::Kernel::parse(image, &entry.name).map_err(|_| UNSUPPORTED)?;
     let regs = i32::from(kernel.registers);
@@ -338,19 +338,8 @@ pub unsafe extern "C" fn cuLaunchKernel(
     })
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn cuModuleGetLoadingMode(out: *mut i32) -> i32 {
-    if DEVICE.get().is_none() {
-        return NOT_INITIALIZED;
-    }
-    if out.is_null() {
-        return INVALID;
-    }
-    // SAFETY: caller supplies a writable CUmoduleLoadingMode. Code is
-    // resident only after the first launch.
-    unsafe { out.write(2) };
-    0
-}
+// Code becomes resident on the first launch (CU_MODULE_LAZY_LOADING).
+driver_query!(initialized, cuModuleGetLoadingMode(out: *mut i32), out, |_| { 2 });
 
 /// Read the version 1 wrapper declared by the installed fatbinary_section.h.
 /// The caller owns the complete input image and referenced payload.
@@ -373,7 +362,7 @@ unsafe fn wrapped_image(code: *const u8) -> Result<Vec<u8>> {
     cubin::sm75_image(payload).map_err(|_| UNSUPPORTED)
 }
 
-session_query!(cuLibraryLoadData(
+driver_query!(current, cuLibraryLoadData(
     out: *mut Handle,
     code: *const u8,
     _jit: *const i32,
@@ -397,7 +386,7 @@ session_query!(cuLibraryLoadData(
     std::ptr::without_provenance_mut(library)
 });
 
-session_query!(cuLibraryGetModule(out: *mut Handle, library: Handle), out, |s| {
+driver_query!(current, cuLibraryGetModule(out: *mut Handle, library: Handle), out, |s| {
     let &id = s.libraries.get(&(library as usize)).ok_or(INVALID_HANDLE)?;
     crate::reject_if(!s.modules.contains_key(&id), INVALID_HANDLE)?;
     std::ptr::without_provenance_mut(id)
@@ -422,7 +411,7 @@ fn resident_warps(registers: u8) -> Result<u32> {
     Ok((4 * 16384u32.checked_div(per_warp).ok_or(INVALID_IMAGE)?).min(32))
 }
 
-session_query!(cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(
+driver_query!(current, cuOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(
     out: *mut i32,
     function: Handle,
     block: i32,

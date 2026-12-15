@@ -69,14 +69,14 @@ pub unsafe extern "C" fn cuMemGetInfo_v2(free: *mut usize, total: *mut usize) ->
     })
 }
 
-session_query!(cuStreamCreate(out: *mut Handle, flags: u32), out, |s| {
+driver_query!(current, cuStreamCreate(out: *mut Handle, flags: u32), out, |s| {
     crate::reject_if(flags > 1, INVALID)?;
     let id = new_id();
     s.streams.flags.insert(id, flags);
     std::ptr::without_provenance_mut(id)
 });
 
-session_query!(cuStreamGetFlags(stream: Handle, out: *mut u32), out, |s| {
+driver_query!(current, cuStreamGetFlags(stream: Handle, out: *mut u32), out, |s| {
     *s.streams.flags.get(&(stream as usize)).ok_or(INVALID_HANDLE)?
 });
 
@@ -104,7 +104,7 @@ pub extern "C" fn cuStreamSynchronize(stream: Handle) -> i32 {
     })
 }
 
-session_query!(cuEventCreate(out: *mut Handle, flags: u32), out, |s| {
+driver_query!(current, cuEventCreate(out: *mut Handle, flags: u32), out, |s| {
     crate::reject_if(flags & !3 != 0, UNSUPPORTED)?;
     let id = new_id();
     s.streams.events.insert(id, 0);
@@ -201,7 +201,7 @@ pub extern "C" fn cuMemsetD8Async(dst: u64, value: u8, bytes: usize, stream: Han
     }
 }
 
-session_query!(cuStreamGetId(stream: Handle, out: *mut u64), out, |s| {
+driver_query!(current, cuStreamGetId(stream: Handle, out: *mut u64), out, |s| {
     s.streams.resolve(stream)? as u64
 });
 
